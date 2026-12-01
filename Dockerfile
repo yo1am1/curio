@@ -12,7 +12,7 @@ COPY web/ ./
 RUN npm run build
 
 # --- The Python environment (uv stays in this stage) -------------------------------------------
-FROM python:3.13.17-slim@sha256:d98cc29d3266e535dd9da1099688d9cb3ca4753813571e071763d17725460962 AS python
+FROM python:3.15.2-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e AS python
 
 # The same uv as CI (.github/workflows/ci.yml), which writes uv.lock.
 COPY --from=ghcr.io/astral-sh/uv:0.11.32@sha256:df4cae8f3a96d175e2e5f992e597550000edbe78fdc2594d5cd8de1a217f504c /uv /usr/local/bin/uv
@@ -33,7 +33,7 @@ RUN uv sync --locked --no-dev $UV_EXTRAS --no-cache
 
 # --- The API ----------------------------------------------------------------------------------
 # The same base image as the stage above (so the venv's interpreter links resolve), without uv.
-FROM python:3.13.17-slim@sha256:d98cc29d3266e535dd9da1099688d9cb3ca4753813571e071763d17725460962
+FROM python:3.15.2-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
 ENV PATH="/app/.venv/bin:$PATH"
 WORKDIR /app
 
