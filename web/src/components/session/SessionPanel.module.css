@@ -171,6 +171,7 @@
 }
 
 .counts div {
+  position: relative;
   padding: 0.6rem 0.7rem;
   border-radius: var(--radius-sm);
   background: var(--bg-sunk);
@@ -185,6 +186,13 @@
   margin: 0;
   font: 600 1.35rem/1.2 var(--font-serif);
   font-variant-numeric: tabular-nums;
+}
+
+/* The whole tile is the link. */
+.counts a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
 }
 
 .embedded {

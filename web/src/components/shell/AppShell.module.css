@@ -180,8 +180,16 @@
     margin-top: 1rem;
   }
 
+  /* Every page in sight, on a second line when needed. */
+  .pagesRow {
+    align-items: flex-start;
+  }
+
   .pages {
-    gap: 1.15rem;
+    flex-wrap: wrap;
+    gap: 0 1.15rem;
+    overflow: visible;
+    mask-image: none;
   }
 
   .main {

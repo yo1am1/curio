@@ -23,7 +23,7 @@ function Brand() {
 }
 
 /** The current domain's pages and its chat, with the session's saved list on the browse
- * pages. The row scrolls sideways on a phone instead of the page. */
+ * pages. The links wrap on a phone. */
 function DomainPages({ domain }: { domain: Domain }) {
   const location = useLocation();
   const pages = [...DOMAIN_PAGES[domain], { to: askPath(domain), label: "Ask Curio" }];
@@ -83,8 +83,8 @@ export function AppShell() {
   } else if (domains.isError) {
     main = (
       <div className={styles.offline} role="alert">
-        <h1>Curio cannot connect right now.</h1>
-        <p>Please try again shortly.</p>
+        <h1>Curio's server did not answer</h1>
+        <p>Check that it is still running, then retry.</p>
         <Button
           variant="primary"
           icon={<RefreshCw />}
