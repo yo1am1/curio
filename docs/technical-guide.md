@@ -149,7 +149,7 @@ numbers books by popularity). It loads in about 3 seconds (2.8 s measured, impor
 
 | Feature | How it works |
 |---|---|
-| Search | TF-IDF cosine over title (×3), series, authors, genres (×2), reader shelves and the description (×0.3), scaled by the share of query words a book uses, then by a quality prior (Bayesian-average rating and log popularity) that scales it by 0.65 to 1, so it orders near-ties without overriding relevance. Genre names ("sci-fi", "ya", "classics") become genre filters, the first mood word ("cosy", "dark", "funny") the mood filter, "short" a 250-page limit, and "by <author>" an author filter when the name is in the catalog. Only the topic counts: words about the person or occasion ("gift", "mom", "loves", "long flight") are dropped when anything else describes the book, bare one- or two-digit numbers always are, and a title counts only when it matches two query words or the query names the whole title ("dune", "catch 22"). A reader's age ("for a 10 year old") becomes the Children's genre up to 12 and Young adult up to 17; "world war 2" (or "wwii", "second world war") matches the shelves readers file that war under. Each author appears at most twice and each series once, with its earliest book the search found ("fantasy" shows Harry Potter and the Sorcerer's Stone, not all seven), unless the query names the series or the author. |
+| Search | TF-IDF cosine over title (×3), series, authors, genres (×2), reader shelves and the description (×0.3), scaled by the share of query words a book uses, then by a quality prior (Bayesian-average rating and log popularity) that scales it by 0.65 to 1, so it orders near-ties without overriding relevance. Genre names ("sci-fi", "ya", "classics") become genre filters, the first mood word ("cosy", "dark", "funny") the mood filter, "short" a 250-page limit, and "by <author>" an author filter when the name is in the catalog. Only the topic counts: words about the person or occasion ("gift", "mom", "loves", "long flight") are dropped when anything else describes the book, bare one- or two-digit numbers always are, and a title counts only when it matches two query words or the query names the whole title ("dune", "catch 22"). A reader's age ("for a 10 year old") becomes the Children's genre up to 12 and Young adult up to 17; "world war 2" (or "wwii", "second world war") matches the shelves readers file that war under. Each author appears at most twice and each series once, with its earliest book the search found ("fantasy" shows Harry Potter and the Sorcerer's Stone, not all seven), unless the query names the series or the author. A query that is a whole title puts that book first, unless the caller's own filters leave it out. |
 | "Like <title>" | "fantasy like The Name of the Wind" seeds the search with that book: candidates are what its readers also liked (75 %) blended with shelf similarity (25 %), its own series is left out, and the other words still have to match. The same author and series limits apply. |
 | Readers also liked | Item-item collaborative filtering precomputed by `prepare_books` from ~6 M ratings: "liked" is 4 or 5 stars, and the score is an asymmetric cosine `c / (n_i^0.35 · n_j^0.65)` (c readers liked both; n readers liked each), which damps blockbusters every reader liked, shrunk by `c / (c + 10)`; pairs with fewer than 5 shared readers are dropped and each book keeps its 50 best. Books with few links are topped up by shelf similarity. Reasons name the shared readers ("960 readers who liked The Name of the Wind also liked this") and the link (same series, author or shelves). |
 | Because you liked… | The neighbour scores of several liked books, summed; the seeds and their series are left out and each author appears at most twice. |
@@ -224,9 +224,10 @@ message wrote the budget in another currency and the model passed the number, so
 result and the card both carry it. In chat, any invalid value an evening tool meets becomes a tool message the model
 can correct, never a failed turn. The
 drink is alcohol-free when the occasion asks for it ("alcohol-free", "sober", "mocktails",
-not when negated: "alcohol-free is boring"), mentions family, or gives a safety reason: a
-pregnancy ("pregnant", "expecting", "baby shower"), a driver ("designated driver",
-"driving") or kids. `alcohol_free` left out follows these words; an explicit `false`
+"I don't drink"; not when negated: "alcohol-free is boring"), mentions family, or gives a
+safety reason: a pregnancy ("pregnant", "expecting", "baby shower"), breastfeeding, recovery
+from addiction, a driver ("designated driver", "driving"), kids, or anyone under 18 (an age,
+teenagers, a school event). `alcohol_free` left out follows these words; an explicit `false`
 overrides them except a safety reason, and the plan then notes "The drink stays
 alcohol-free: you mentioned kids." Every
 part is optional: without fashion the outfit is listed in `missing` ("The outfit needs the
@@ -615,8 +616,8 @@ text/html`), the same rule the API uses in production; `CURIO_API_URL` points it
 another API and `CURIO_WEB_PORT` changes its port.
 
 **Production.** After `npm run build`, the API serves `web/dist` itself: `/assets/*` with
-long-lived caching, top-level files such as `favicon.svg`, and `index.html` for any GET
-that accepts `text/html` and matches no API route, so a deep link like `/ask/books` opens
+long-lived caching, top-level files such as `favicon.svg`, and `index.html` for `/`
+and for any GET that accepts `text/html` and matches no API route, so a deep link like `/ask/books` opens
 the app. API paths stay where they are (no `/api` prefix), and their 404s and 405s are
 unchanged. It is automatic when `WEB_DIST` (default `web/dist`, relative to where the API
 starts) holds a build, checked per request; `SERVE_WEB=false` turns it off. Open
@@ -839,7 +840,7 @@ take minutes per request.
 | GET | `/users/{id}/recommendations?strategy=learned\|repeat\|collaborative\|graph\|content` | Personalised recommendations; learned, repeat, collaborative and graph hits include reasons |
 | GET | `/cocktails/ingredients`, `/cocktails/categories` | Distinct ingredient names (catalog spelling) and categories |
 | POST | `/cocktails/search` | `{"query": "fresh lime and mint", "ingredients": [], "exclude_ingredients": [], "alcohol": "any\|alcoholic\|non_alcoholic", "category": null, "top_k": 10}` |
-| POST | `/cocktails/pantry` | `{"ingredients": ["Gin", "Lime"], "alcohol": "any", "max_missing": 2, "top_k": 10}`: drinks you can make, with what is missing |
+| POST | `/cocktails/pantry` | `{"ingredients": ["Gin", "Lime"], "alcohol": "any", "max_missing": 2, "top_k": 10, "exclude_ingredients": []}`: drinks ranked by what you have, with what is missing |
 | GET | `/cocktails/{id}` | Full recipe (404 for an unknown ID) |
 | GET | `/cocktails/{id}/similar?top_k=5&alcohol=any` | Drinks sharing the most distinctive ingredients |
 | GET | `/books/genres`, `/books/moods` | Genres in use (most common first) and the browse moods |

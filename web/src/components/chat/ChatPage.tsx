@@ -86,7 +86,8 @@ export function ChatPage({ domain }: { domain: Domain }) {
   const turns = chat.entries.length + (chat.running ? 1 : 0);
   useEffect(() => {
     if (turns === 0) return;
-    latestRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    latestRef.current?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
   }, [turns]);
 
   const userQuestion = (index: number) =>

@@ -73,7 +73,7 @@ export function PantryPage() {
           </div>
           <AlcoholFilter value={alcohol} onChange={setAlcohol} />
         </div>
-        <TastesNote tastes={tastes} pantry />
+        <TastesNote tastes={tastes} />
       </section>
       <Results
         title="Drinks from your ingredients"

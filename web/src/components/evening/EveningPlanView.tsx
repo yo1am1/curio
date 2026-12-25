@@ -432,7 +432,7 @@ export function EveningPlanView({
       data-testid="evening-plan"
     >
       <motion.div className={styles.theme} variants={partVariants}>
-        <Badge tone="violet" icon={<ThemeIcon name={theme.icon} />} className={styles.themeBadge}>
+        <Badge tone="accent" icon={<ThemeIcon name={theme.icon} />} className={styles.themeBadge}>
           {theme.label}
         </Badge>
         <p className={styles.evidence}>{evidence}</p>

@@ -3,7 +3,7 @@
 Grounding v2.2 was tuned on held-out v2. These answers were written afterwards, by the same
 engineer, in wordings that appear in neither held-out set (v1, v2) nor the rest of the
 corpus, on catalog rows mostly outside both sets, and measured once before any further
-change (the numbers are in docs/agent-architecture.md). They are not blind: whoever wrote
+change (the numbers are in docs/grounding-measurements.md). They are not blind: whoever wrote
 them knew the rules. Each case has the held-out layout plus a `note` that says what is true
 or false about it.
 """

@@ -115,7 +115,7 @@ def test_declined_proposal_changes_nothing(web):
 
 def test_personal_picks_from_a_linked_history(web):
     web.open("/ask/fashion")
-    shopper = web.page.get_by_label("Personalize with a shopping history")
+    shopper = web.page.get_by_label("Personalise with a shopping history")
     expect(shopper.locator("option")).not_to_have_count(1)
     shopper.select_option(index=2)
     web.send("Picks from my shopping history")

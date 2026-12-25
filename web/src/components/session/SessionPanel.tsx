@@ -225,7 +225,7 @@ function ShopperLink() {
   return (
     <div className={styles.field}>
       <label htmlFor={id} className={styles.fieldLabel}>
-        Personalize with a shopping history
+        Personalise with a shopping history
       </label>
       <select
         id={id}
@@ -245,7 +245,7 @@ function ShopperLink() {
           <option value={shopper}>Shopper #{shopper}</option>
         ) : null}
       </select>
-      <p className={styles.fine}>Linked histories unlock “Picks from my shopping history”.</p>
+      <p className={styles.fine}>Curio can then suggest pieces based on that history.</p>
     </div>
   );
 }
