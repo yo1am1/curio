@@ -112,6 +112,51 @@ def test_adult_occasions_are_not_read_as_minors_or_abstainers(occasion):
     assert alcohol_free_in(occasion) is None
 
 
+# How people really type it: no apostrophe, an adverb, a relative, a grade. All were served
+# alcohol before.
+TYPED_MINORS = """im 17|Im 16, movie night|hes 16|shes 15 and wants a party|I'm still 17
+I'm currently 16|I'm actually 15|I'll be 17 on Friday|I turn 18 next month|I'm nearly 18
+We're 16 and 17|they're 16|me and my friends are 16|my son's 14|My daughter Emma is 15
+my grandson is 9|my cousin is 15|my twins are 7|my girlfriend is 17
+I'm fifteen planning a movie night|16 years of age|my 16 y.o. daughter|age: 15
+I'm in high school|I'm in 9th grade|a party for minors|bar mitzvah party|school disco
+sixth form party|still nursing my son|I am in AA|our son's first birthday at home
+first birthday party|I'm a minor|My friends and I are 17, games night
+I'm a sophomore in high school|homecoming dance with friends|year 11 leavers party
+babysitting tonight|scout troop evening|celebrating one year of sobriety
+newly postpartum and nursing|I'm 6 months along with our first baby""".replace("\n", "|").split("|")
+
+TYPED_ABSTAINERS = """I can't have alcohol|I don't want alcohol|I gave up alcohol
+no booze please|nonalcoholic drinks only|I'm a teetotaler|I won't be drinking|nobody drinks
+I don't drink beer or wine|we're off alcohol|I'm not a drinker|I don't consume alcohol
+I don't drink wine, beer or spirits""".replace("\n", "|").split("|")
+
+TYPED_ADULTS = """I'm 12 episodes into a show|I'm 3 chapters into a thriller|I turned 10 pages
+my first birthday in Paris|first birthday since the divorce, cocktails
+my teens are away tonight|teen drama rewatch with wine|adult prom|80s prom party
+a 12yo scotch|a 16 yo Lagavulin|I don't drink ros\u00e9|I don't drink cheap wine
+I never drink alone|finally stopped breastfeeding, first cocktail|we are 14 for dinner
+we met in high school|I'm 34 and hosting|she's 21 today|a minor celebration|jazz in a minor key""".replace(
+    "\n", "|"
+).split("|")
+
+
+@pytest.mark.parametrize("occasion", TYPED_MINORS)
+def test_minors_are_recognised_as_people_type_them(occasion):
+    found = alcohol_free_in(occasion)
+    assert found is not None and found[0] == "safety", found
+
+
+@pytest.mark.parametrize("occasion", TYPED_ABSTAINERS)
+def test_abstainers_are_recognised_as_people_type_them(occasion):
+    assert alcohol_free_in(occasion) is not None
+
+
+@pytest.mark.parametrize("occasion", TYPED_ADULTS)
+def test_counts_whiskies_and_shows_are_not_minors(occasion):
+    assert alcohol_free_in(occasion) is None
+
+
 def test_the_new_words_keep_the_theme():
     for occasion, theme in (
         ("Date night, I'm breastfeeding", "romantic"),

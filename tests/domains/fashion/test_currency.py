@@ -108,3 +108,11 @@ def test_a_budget_never_joins_the_number_after_it(text, amount):
 def test_only_real_separators_make_one_amount():
     assert parse_amount("1 500") == 1500 and parse_amount("99,5") == 99.5
     assert parse_amount("100 7") is None
+
+
+@pytest.mark.parametrize(
+    ("text", "amount"),
+    [("under \u20ac1.500,00", 1500), ("under \u20ac1.500", 1500), ("under \u20ac1.50", 1.5)],
+)
+def test_a_dot_may_group_thousands(text, amount):
+    assert budget_in_text(text).amount == amount

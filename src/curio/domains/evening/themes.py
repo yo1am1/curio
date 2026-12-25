@@ -650,24 +650,30 @@ NEGATION_WINDOW = 24
 # "I don't drink", "she isn't drinking", but not "I don't drink much" or "don't drink coffee":
 # one drink ruled out (unless alcohol is too), or a habit, is no request.
 _ONE_DRINK = (
-    r"(?:(?:red|white|sparkling|any|hot|strong|black)\s+)?(?:wine|beer|cider|gin|vodka|rum|"
+    r"(?:(?:red|white|sparkling|any|hot|strong|black|cheap|warm|bad)\s+)?(?:wine|beer|cider|gin|vodka|rum|"
     r"whiske?y|scotch|bourbon|tequila|brandy|champagne|prosecco|coffee|espresso|tea|caffeine|"
-    r"milk|soda|juice|water)"
+    r"milk|soda|juice|water|ros[eé])"
 )
 _NOT_DRINKING = (
     r"(?:(?:don't|dont|do not|doesn't|doesnt|does not|can't|cant|cannot|can not|never|"
     r"mustn't|must not|shouldn't|should not|not allowed to)\s+drink|"
     r"(?:not|isn't|isnt|aren't|arent|no longer|stopped|quit|given up|gave up)\s+drinking)"
-    rf"(?!\s+(?:much|a lot|a ton|too much|that much|enough|often|{_ONE_DRINK})\b"
-    r"(?![^.;!?]*\balcohol\b))|non-?drinkers?"
+    r"(?!\s+(?:much|a lot|a ton|too much|that much|enough|often|alone|fast|before|"
+    rf"{_ONE_DRINK}(?!\s*(?:,|or|and|nor)\s*{_ONE_DRINK}))\b"
+    r"(?![^.;!?]*\balcohol\b))|non-?drinkers?|"
+    r"(?:won't|wont|will not) be drinking|(?:nobody|no one|no-one|none of us) (?:drinks?|is drinking)|"
+    r"(?:can't|cant|cannot|don't|dont|do not|doesn't|doesnt|does not|won't|mustn't|shouldn't) "
+    r"(?:have|want|like|touch|serve|need|consume) (?:any )?alcohol|"
+    r"not (?:a|much of a) drinker|"
+    r"(?:gave|given|giving) up (?:alcohol|drinking)|(?:quit|off|avoid|avoiding) alcohol"
 )
 # Words that ask for an alcohol-free evening, and those that make one alcohol-free for
 # safety (a pregnancy, breastfeeding, recovery, a driver, anyone under 18). They decide the
 # drink only (`planner.alcohol_free_in`): they never choose or change the theme, nor count as
 # a guard (`drink_words_removed`).
 _ALCOHOL_FREE = (
-    r"alcohol[- ]free|no alcohol|non[- ]alcoholic|sober|mocktails?|dry january|without alcohol|"
-    rf"teetotal|teetotaller|booze[- ]free|zero[- ]proof|{_NOT_DRINKING}"
+    r"alcohol[- ]free|no alcohol|no booze|non[- ]?alcoholic|sober|mocktails?|dry january|without alcohol|"
+    rf"teetotal|teetotall?er|booze[- ]free|zero[- ]proof|{_NOT_DRINKING}"
 )
 ALCOHOL_FREE_WORDS = re.compile(rf"(?<![\w'])({_ALCOHOL_FREE})(?![\w'])", re.IGNORECASE)
 _EXPECTING = r"expecting(?!\s+(?:guests|friends|company|people|visitors|rain|snow|a crowd))"
@@ -679,13 +685,15 @@ _DRIVER = (
 # "I'm nursing a cold" is not.
 _CLAUSE_END = r"(?=\s*(?:$|[.,;!?)](?!\d)|(?:and|so|but|now|today|tonight|next|this)\b))"
 _NURSING = (
-    r"breast[- ]?feed(?:s|ing)?|nursing (?:mothers?|mums?|moms?)|"
-    r"nursing (?:(?:my|our|her|a|the) )?(?:newborn|baby|infant|twins)|"
+    r"(?<!stopped )(?<!finished )(?<!done )breast[- ]?feed(?:s|ing)?|"
+    r"nursing (?:mothers?|mums?|moms?)|"
+    r"nursing (?:(?:my|our|her|a|the) )?(?:newborn|baby|infant|twins|son|daughter|little one)|"
     rf"(?:i'm|i am|she's|she is|still) nursing{_CLAUSE_END}"
 )
 _RECOVERY = (
     r"recovering (?:alcoholics?|addicts?)|recovering from (?:alcoholism|addiction)|"
-    r"(?:former|ex)[- ]alcoholics?|alcoholism|alcoholics anonymous|"
+    r"(?:former|ex)[- ]alcoholics?|alcoholism|alcoholics anonymous|(?:in|at|from) aa|"
+    r"aa meetings?|(?:of|my|our|his|her|their) sobriety|"
     rf"(?:an|recovered) alcoholic{_CLAUSE_END}|"
     # "in recovery from knee surgery" is not about alcohol.
     r"in recovery(?!\s+(?:mode|from (?!alcohol|addiction|drink|drugs)))"
@@ -696,7 +704,10 @@ _MINOR_DIGITS = r"(?:1[0-7]|[1-9])"
 _NOT_AN_AGE = (
     r"(?!\d|[.,:]\d|\s*(?:%|€|£|\$|years?|yrs?|months?|weeks?|days?|hours?|hrs?|min(?:ute)?s?|"
     r"seconds?|am|pm|o'clock|km|kms|miles?|blocks?|stops?|doors?|feet|foot|ft|cm|kg|stone|"
-    r"pounds?|euros?|dollars?|points?|drinks?|people|guests|of|out|for|times)(?!\w))"
+    r"pounds?|euros?|dollars?|points?|drinks?|glasses|people|guests|of|out|for|times|episodes?|"
+    r"chapters?|pages?|books?|seasons?|levels?|rounds?|songs?|films?|movies?)(?!\w)|"
+    # "I'm 12 recipes into it": something counted.
+    r"\s+\w+\s+(?:into|away|behind|ahead|deep|left)(?!\w))"
 )
 _MINOR = (
     rf"(?:{_MINOR_DIGITS}|"
@@ -707,27 +718,54 @@ _MINOR_ORDINAL = (
     r"(?:1st|2nd|3rd|[4-9]th|1[0-7]th|first|second|third|fourth|fifth|sixth|seventh|eighth|"
     r"ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth)"
 )
-_CHILD = r"(?:my|our|his|her|their|the) (?:[\w']+ )?(?:son|daughter|niece|nephew|brother|sister)"
+_RELATIVE = (
+    r"(?:(?:grand|step)?(?:sons?|daughters?|child|children|kids?)|nieces?|nephews?|brothers?|"
+    r"sisters?|cousins?|twins|triplets|boys?|girls?|girlfriend|boyfriend|friends?|date|"
+    r"students?|classmates?)"
+)
+_CHILD = rf"(?:my|our|his|her|their|the) (?:[\w']+ )?{_RELATIVE}"
+# Who an age belongs to: "I'm", "im", "I am", "he's", "hes", "my son is", "my son's", "my
+# daughter Emma is", "my twins are"; then "still", "only", "almost"…
+_PERSON_IS = (
+    r"(?:i'?m|i am|i'?ll be|i will be|he'?s|he is|she'?s|she is|(?:he|she)(?:'ll| will) be|"
+    rf"who'?s|who is|{_CHILD}(?: (?!is\b|are\b)[\w-]+)?(?:'s| is| are)|"
+    r"(?:we're|we are|they're|they are) (?:both|all))"
+    r"(?: (?:only|just|almost|nearly|still|currently|actually|really|literally|now|also|barely|"
+    r"about to be|going to be)){0,2}"
+)
+# "we're 8" and "they're 12" are usually a head count; from 13 to 17 it may be an age.
+_WE_ARE = r"(?:(?:we're|we are|they're|theyre|they are)(?: (?:only|just|still))?)"
+_MINOR_TEEN_WORD = r"(?:thirteen|fourteen|fifteen|sixteen|seventeen)"
 # "16 year old", "8-year-olds", "5yo", "aged 14", "turning 16", "I'm 16", "my son is 12". The
 # ages of whiskies, dogs and marriages are taken out first (`_AGED_THING`).
 _MINOR_AGE = (
     rf"{_MINOR}(?:\s*(?:-|to|and|or)\s*\d{{1,2}})?[\s-]*"
-    r"(?:(?:years?|yrs?)[\s-]*olds?|y/?o)(?:'s)?|"
+    r"(?:(?:years?|yrs?)[\s-]*(?:olds?|of age)|y[/.]?o)(?:'s)?|"
+    rf"age:? {_MINOR_DIGITS}(?!\d)|"
     rf"(?:(?<!ice )(?:aged?|ages) (?:of )?|under the age of ){_MINOR}"
     r"(?!\s*(?:years?|yrs?|months?)\b(?! old))|"
-    rf"(?:turn(?:s|ed|ing)?|(?:i'm|i am|he's|he is|she's|she is|who's|who is|{_CHILD} is|"
-    rf"(?:we're|we are|they're|they are) (?:both|all))(?: (?:only|just|almost|nearly))?) "
-    rf"(?:{_MINOR}{_CLAUSE_END}|{_MINOR_DIGITS}{_NOT_AN_AGE})|"
+    rf"(?:turn(?:s|ed|ing)?|{_PERSON_IS}) "
+    rf"(?:{_MINOR}{_CLAUSE_END}|(?:{_MINOR_DIGITS}|{_MINOR_TEEN_WORD}){_NOT_AN_AGE})|"
+    rf"{_WE_ARE} (?:1[3-7]|{_MINOR_TEEN_WORD})(?:{_CLAUSE_END}|(?= (?:and|or) 1\d(?!\d)))|"
     rf"{_CHILD}(?:, | \(){_MINOR}{_CLAUSE_END}"
 )
 _UNDERAGE = (
-    r"under-?\s?age|(?:too young|not old enough) to drink|"
+    r"under-?\s?age|minors(?! league)|(?:i'?m|i am|he'?s|she'?s|is) a minor(?!\s+\w)|"
+    r"friends and i are 1[3-7](?!\d)|(?:nearly|almost|not (?:yet|quite)) (?:18|eighteen)|"
+    r"(?:i|he|she|who) turns? (?:18|eighteen) (?:next|in|soon)|(?:too young|not old enough) to drink|"
     r"under (?:the )?(?:legal )?drinking age|(?:not|isn't|aren't) (?:18|21) yet|"
     r"under(?:[- ]?18s?| the age of 18)(?!\s*(?:€|£|\$|%|°|euros?|eur|pounds?|dollars?|degrees|"
     r"people|guests|minutes))"
 )
 _MINORS = (
-    r"(?:pre-?)?teen(?:s|aged?|agers?)?(?:'s?)?(?!\s+(?:years|mutant)\b)|tweens?|"
+    r"(?:pre-?)?teen(?:s|aged?|agers?)?(?:'s?)?"
+    r"(?!\s+(?:years|mutant|drama|movies?|comed(?:y|ies)|wolf|romance|show|series|novel)\b"
+    r"(?! night)|\s+are (?:away|out|asleep|gone|at)\b)|tweens?|"
+    rf"(?:{_PERSON_IS}|{_WE_ARE}|still) in (?:(?:high|middle|elementary|primary|secondary) school|"
+    r"(?:the )?(?:[1-9]|1[0-2])(?:st|nd|rd|th) grade)|"
+    r"(?:[1-9]|1[0-2])(?:st|nd|rd|th)[- ]graders?|sixth[- ]form(?:ers?)?|"
+    r"(?:freshman|freshmen|sophomores?|juniors?|seniors?) in high school|"
+    r"babysitting|(?:youth|scout|girl guides?|brownies?) (?:group|troop|camp|pack)|"
     r"(?:high|middle|elementary|primary|secondary)[- ]schoolers?|"
     r"school(?:children|kids|girls?|boys?)|"
     r"(?:high|middle|elementary|primary|secondary) school (?:students?|pupils?|kids)"
@@ -739,12 +777,18 @@ _NOT_A_PERSON = "".join(
     for owner in ("company", "firm", "shop", "bar", "pub", "brewery", "club", "dog", "cat")
 )
 _MINOR_OCCASION = (
-    rf"{_NOT_A_PERSON}{_MINOR_ORDINAL} (?:birthday|bday|b-day)|sweet (?:sixteen|16)|"
+    rf"{_NOT_A_PERSON}{_MINOR_ORDINAL} (?:birthday|bday|b-day)"
+    # "my first birthday in Paris" counts birthdays, unless it is someone's: "our son's first".
+    r"(?:(?<=first birthday)(?!\s+(?:in|since|as|without|after|with|together|here|abroad|away)\b)|"
+    r"(?<=s first birthday)|(?<!first birthday))|"
+    r"sweet (?:sixteen|16)|(?:bar|bat|b'nai) mitzvahs?|"
+    r"(?<!old )(?<!old-)school (?:disco|dance|prom|formal|leavers)|"
+    r"homecoming dance|year (?:[1-9]|1[0-3]) leavers|"
     rf"(?:high|middle|elementary|primary|secondary) school {_SCHOOL_EVENT}(?!\s+reunion)|"
-    r"prom(?: night)?(?![- ]themed)|quincea[nñ]era"
+    r"(?<!adult )(?<!0s )prom(?: night)?(?![- ]themed)|quincea[nñ]era"
 )
 _SAFETY = (
-    rf"pregnant|pregnancy|{_EXPECTING}|{_NURSING}|{_RECOVERY}|{_DRIVER}|"
+    rf"pregnant|pregnancy|postpartum|months along|{_EXPECTING}|{_NURSING}|{_RECOVERY}|{_DRIVER}|"
     rf"{_MINOR_AGE}|{_UNDERAGE}|{_MINORS}"
 )
 SAFETY_WORDS = re.compile(
@@ -774,7 +818,7 @@ _THING_WORD = (
 )
 _YEARS = r"\d{1,3}(?:\s*(?:-|to|or)\s*\d{1,3})?[\s-]*(?:years?|yrs?)"
 _AGED_THING = re.compile(
-    rf"(?<![\w']){_YEARS}[\s-]*olds?\s+(?:{_THING_WORD}\s+){{0,2}}{_THING}s?"
+    rf"(?<![\w'])(?:{_YEARS}[\s-]*olds?|\d{{1,2}}\s?y/?o)\s+(?:{_THING_WORD}\s+){{0,2}}{_THING}s?"
     r"(?![\w-]|\s+(?:lovers?|fans?))|"
     rf"(?<![\w']){_THING}(?:,?\s+(?:is|was|that's|that is|which is|aged))+\s+{_YEARS}"
     rf"(?:[\s-]*old)?(?!\w)|(?<![\w']){_AGED_DRINK}\s+aged\s+\d{{1,3}}(?!\w)",

@@ -4,7 +4,7 @@ ingredient, and text in another script finds nothing."""
 import pytest
 
 from curio.domains.cocktails.models import CocktailQuery
-from curio.domains.cocktails.recommend import CocktailRecommender
+from curio.domains.cocktails.recommend import _TOKEN_OR_COMMA, CocktailRecommender, _fold
 
 
 @pytest.fixture
@@ -75,3 +75,26 @@ def test_the_pantry_leaves_out_excluded_ingredients(recommender):
     without = {m.cocktail.name for m in recommender.pantry(pantry, exclude_ingredients=["Mint"])}
     assert "Mojito" in names and "Daiquiri" in without
     assert without == names - {"Mojito", "Virgin Mojito"}
+
+
+@pytest.mark.parametrize(
+    ("query", "excluded"),
+    [
+        ("no rum, mint or gin", ["rum", "mint", "gin"]),
+        ("no mint, rum and gin", ["mint"]),  # asks for rum and gin
+        ("without rum with mint", ["rum"]),
+        ("no dry gin", ["gin"]),
+        ("nothing without gin", []),
+        ("not without gin", []),
+    ],
+)
+def test_exclusions_follow_lists_and_leave_the_rest(recommender, query, excluded):
+    words = _TOKEN_OR_COMMA.findall(_fold(query))
+    assert recommender._exclusion_words(words)[1] == excluded
+
+
+@pytest.mark.parametrize("query", ["no rum please", "I have no rum", "something without rum"])
+def test_filler_around_an_exclusion_still_lists_drinks(recommender, query):
+    hits = search(recommender, query)
+    assert hits
+    assert not any("rum" in ingredients(hit) for hit in hits)

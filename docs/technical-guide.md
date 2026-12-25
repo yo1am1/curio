@@ -227,7 +227,8 @@ drink is alcohol-free when the occasion asks for it ("alcohol-free", "sober", "m
 "I don't drink"; not when negated: "alcohol-free is boring"), mentions family, or gives a
 safety reason: a pregnancy ("pregnant", "expecting", "baby shower"), breastfeeding, recovery
 from addiction, a driver ("designated driver", "driving"), kids, or anyone under 18 (an age,
-teenagers, a school event). `alcohol_free` left out follows these words; an explicit `false`
+teenagers, a school event). These are word rules and can miss an unusual phrasing; the
+Alcohol-free switch (`alcohol_free: true`) always applies. `alcohol_free` left out follows these words; an explicit `false`
 overrides them except a safety reason, and the plan then notes "The drink stays
 alcohol-free: you mentioned kids." Every
 part is optional: without fashion the outfit is listed in `missing` ("The outfit needs the

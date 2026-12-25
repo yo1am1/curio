@@ -158,8 +158,10 @@ def alcohol_free_in(text: str) -> tuple[str, str] | None:
         return "safety", f"you mentioned {found[1][0].lower()}"
     if said := mentions(ALCOHOL_FREE_WORDS, text):
         word = said[0].lower()
-        # "I don't drink" names no drink to ask for.
-        return "asked", f"you asked for {'alcohol-free' if 'drink' in word else word}"
+        # "I don't drink" and "off alcohol" name no drink to ask for.
+        plain = "drink" in word or word.endswith((" alcohol", " booze"))
+        plain = plain and word not in ("no alcohol", "without alcohol")
+        return "asked", f"you asked for {'alcohol-free' if plain else word}"
     if found is not None and found[0] == "family":
         return "asked", f"you mentioned {found[1][0].lower()}"
     return None

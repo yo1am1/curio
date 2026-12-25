@@ -161,10 +161,17 @@ MAX_REASON_ITEMS = 3
 MIN_PREFIX = 3
 _STOPWORDS = frozenset({"a", "an", "and", "the", "of", "with", "in", "on", "for", "to", "or"})
 _TOKEN = re.compile(r"[a-z0-9]+")
+_TOKEN_OR_COMMA = re.compile(r"[a-z0-9]+|,")
 # "no egg", "without lime or mint": words that turn the ingredient after them into an
 # exclusion, words that may stand between, and the longest ingredient name tried.
 _EXCLUDING = frozenset({"no", "without"})
 _EXCLUDED_ARTICLES = frozenset({"any", "a", "an", "the"})
+# "nothing without gin" wants the gin.
+_DOUBLE_NEGATIVES = frozenset({"nothing", "not", "never", "none"})
+# Words that only describe an ingredient: "no dry gin" is about gin, "no red stuff" names none.
+_MODIFIERS = frozenset(
+    {"dry", "red", "white", "dark", "light", "fresh", "black", "green", "sweet", "hot", "cold"}
+)
 MAX_EXCLUDED_WORDS = 4
 
 
@@ -247,7 +254,8 @@ class CocktailRecommender:
         self._ingredient_idf, self._ingredient_vectors = _ingredient_matrix(self._recipes)
 
     def search(self, query: CocktailQuery) -> list[CocktailHit]:
-        kept, unwanted = self._exclusion_words(_raw_tokens(query.query))
+        # Commas stay in, as tokens of their own: "no gin, vodka or rum" is a list.
+        kept, unwanted = self._exclusion_words(_TOKEN_OR_COMMA.findall(_fold(query.query)))
         words, alcohol_free = _alcohol_words([t for t in kept if t not in _STOPWORDS])
         if alcohol_free and query.alcohol == "any":
             query = query.model_copy(update={"alcohol": "non_alcoholic"})
@@ -279,7 +287,7 @@ class CocktailRecommender:
             weights.update(concept)
         vector = self._query_vector(weights)
         if vector is None:
-            if words:
+            if words and not unwanted:
                 return []  # no recipe uses any query word
             has_filters = narrowed or bool(query.exclude_ingredients)
             ranked = sorted(candidates, key=lambda row: self._name_order(row))
@@ -451,8 +459,9 @@ class CocktailRecommender:
         while at < len(words):
             word = words[at]
             at += 1
-            found, end = self._ingredient_at(words, at) if word in _EXCLUDING else ("", at)
-            if not found:
+            excluding = word in _EXCLUDING and not (at > 1 and words[at - 2] in _DOUBLE_NEGATIVES)
+            found, end = self._ingredient_at(words, at) if excluding else ("", at)
+            if not found and word != ",":
                 kept.append(word)
             while found:
                 if found == "alcohol":
@@ -463,8 +472,25 @@ class CocktailRecommender:
                 # "no mint and rum" may want the rum; "no mint or rum" does not.
                 joiner = words[at] if at < len(words) else ""
                 joined = joiner in ("or", "nor") or (joiner == "and" and word == "without")
-                found, end = self._ingredient_at(words, at + 1) if joined else ("", at)
+                if joiner == ",":
+                    # "no gin, vodka or rum" goes on; "no egg, gin and lime" asks for gin.
+                    joined = self._list_goes_on(words, at)
+                step = 2 if joiner == "," and words[at + 1 : at + 2] in (["or"], ["and"]) else 1
+                found, end = self._ingredient_at(words, at + step) if joined else ("", at)
         return kept, excluded
+
+    def _list_goes_on(self, words: Sequence[str], comma: int) -> bool:
+        """Whether the list of exclusions before the comma at `comma` continues after it: the
+        rest is ingredients joined by commas and "or" ("no lemons, limes")."""
+        at, joined_by_and = comma, False
+        while at < len(words) and words[at] in (",", "or", "nor", "and"):
+            joined_by_and = joined_by_and or words[at] == "and"
+            while at < len(words) and words[at] in (",", "or", "nor", "and"):
+                at += 1
+            found, at = self._ingredient_at(words, at)
+            if not found:
+                return False
+        return at >= len(words) and not joined_by_and
 
     def _ingredient_at(self, words: Sequence[str], at: int) -> tuple[str, int]:
         """The longest run of words from `at` that names a catalog ingredient (or "alcohol"),
@@ -473,9 +499,12 @@ class CocktailRecommender:
             at += 1
         if words[at : at + 1] == ["alcohol"]:
             return "alcohol", at + 1
-        for end in range(min(len(words), at + MAX_EXCLUDED_WORDS), at, -1):
-            if words[at] in _STOPWORDS or words[end - 1] in _STOPWORDS:
-                continue
+        stop = at
+        while stop < len(words) and words[stop] != "," and words[stop] not in _STOPWORDS:
+            stop += 1
+        for end in range(min(stop, at + MAX_EXCLUDED_WORDS), at, -1):
+            if end == at + 1 and words[at] in _MODIFIERS:
+                return self._ingredient_at(words, at + 1) if end < stop else ("", at)
             phrase = " ".join(words[at:end])
             if any(_filter_hits(f, recipe) for f in _filters([phrase]) for recipe in self._recipes):
                 return phrase, end

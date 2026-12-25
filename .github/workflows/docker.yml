@@ -15,6 +15,7 @@ on:
       - docker-compose.yml
       - scripts/prepare_cocktails.py
       - scripts/prepare_books.py
+      - scripts/download.py
       - .github/scripts/smoke-demo.sh
       - .dockerignore
       - pyproject.toml

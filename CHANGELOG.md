@@ -8,8 +8,10 @@ All notable changes to Curio are recorded here. The format follows
 
 ### Security
 
-- Plan my evening now keeps the drink alcohol-free for anyone under 18, teenagers, school parties,
-  breastfeeding and recovery from alcohol addiction.
+- Plan my evening keeps the drink alcohol-free when the occasion mentions someone under 18 (an
+  age, a relative's age, teenagers, a school event), breastfeeding or recovery from alcohol
+  addiction. It matches words, so it can miss an unusual phrasing: the Alcohol-free switch is
+  the sure way.
 
 ### Fixed
 

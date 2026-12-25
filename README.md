@@ -105,7 +105,8 @@ an established one.
 - **Tool policies.** A tool is READ (it runs), ASK (it pauses with a question) or APPROVE (it
   only proposes).
 - **Signed approvals.** A proposal is bound to its tool, arguments, domain and session. It
-  expires after 30 minutes and can be answered once. You can narrow it but not widen it.
+  expires after 30 minutes and can be answered once per server process. You can narrow it but not
+  widen it.
   Auto-approval is a setting the client holds: the signature stops the model from approving
   itself, not the client from opting in.
 - **Cited facts.** A reference must point to an item the agent has evidence for, such as this
