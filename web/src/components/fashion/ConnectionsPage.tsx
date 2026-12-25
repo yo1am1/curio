@@ -8,6 +8,7 @@ import {
   useUserProfile,
 } from "../../api/queries";
 import type { Product, ProductHit } from "../../api/types";
+import { TOP_K } from "../../domains/requests";
 import { euro, productName } from "../../domains/format";
 import { usePageState } from "../../state/pageState";
 import { Disclosure } from "../../ui/Disclosure";
@@ -25,7 +26,14 @@ import styles from "./Connections.module.css";
 import { CustomerPicker } from "./CustomerPicker";
 import { useCustomer } from "./useCustomer";
 import { NO_CUSTOMER } from "./ForYouPage";
-import { RELATION_LABELS, graphView, weightText, type GraphPoint } from "./graph";
+import {
+  MAX_LINKS,
+  MAX_NODES,
+  RELATION_LABELS,
+  graphView,
+  weightText,
+  type GraphPoint,
+} from "./graph";
 
 const CONNECTIONS: { value: Connection; label: string; caption: string; empty: string }[] = [
   {
@@ -38,15 +46,14 @@ const CONNECTIONS: { value: Connection; label: string; caption: string; empty: s
     value: "alternative",
     label: "Higher-price alternatives",
     caption:
-      "Same specific Shopify category, product type and section, at a higher approximate price. Unclassified or broad categories are excluded. Price does not indicate quality or proven upsell value.",
-    empty:
-      "No higher-price alternatives with a matching specific Shopify category, product type and section. Unclassified or broad categories are excluded.",
+      "Pieces of the same category, type and section at a higher price. A higher price does not mean better quality.",
+    empty: "No higher-priced pieces in the same category, type and section.",
   },
   {
     value: "similar",
     label: "Looks similar",
     caption:
-      "Nearest product photos in the CLIP image index. No purchase data is used, so this works for products nobody has bought together yet.",
+      "Pieces whose photos look most alike. Purchases are not used, so this also works for pieces nobody has bought.",
     empty: "No look-alikes are available for this piece.",
   },
 ];
@@ -84,8 +91,8 @@ function Relationships({
   return (
     <Disclosure summary={`Relationships · ${String(view.links.length)}`}>
       <p className={browse.caption} style={{ marginBottom: "0.6rem" }}>
-        This view shows up to 12 nodes and 24 relationships. Node spacing does not measure
-        similarity.
+        The drawing shows up to {MAX_NODES} pieces and attributes and {MAX_LINKS} connections.
+        Distance in the drawing does not measure similarity.
       </p>
       {/* Scrolls sideways on a phone, so the keyboard must be able to reach it. */}
       <div className={styles.tableWrap} role="region" aria-label="Relationships" tabIndex={0}>
@@ -196,6 +203,7 @@ function Explore({ focus, focusName }: { focus: number; focusName: string }) {
           enabled
           kind="product"
           noun="piece"
+          limit={TOP_K.pieces}
           empty={info?.empty}
         >
           {(hits) => (
@@ -295,7 +303,7 @@ export function ConnectionsPage() {
               </>
             ) : userId !== null ? (
               <StateMessage>
-                No purchases or graph recommendations are available for this customer.
+                No purchases or recommended pieces are available for this shopper.
               </StateMessage>
             ) : null}
           </div>

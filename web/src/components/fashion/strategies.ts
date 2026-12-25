@@ -10,23 +10,24 @@ export interface StrategyInfo {
 export const STRATEGIES: readonly StrategyInfo[] = [
   {
     id: "learned",
-    label: "Personalized ranking",
-    description: "Favorites and new finds, ranked by your purchase patterns and recent demand.",
+    label: "Personalised ranking",
+    description:
+      "Past favourites and new pieces, ranked by this shopper's purchases and recent demand.",
   },
   {
     id: "repeat",
     label: "Buy again",
-    description: "Your most recent purchases first, followed by recent best-sellers.",
+    description: "This shopper's most recent purchases first, then recent best-sellers.",
   },
   {
     id: "collaborative",
-    label: "Bought together with your items",
-    description: "New pieces bought by shoppers with items like yours.",
+    label: "Bought together with their items",
+    description: "New pieces bought by shoppers with similar items.",
   },
   {
     id: "content",
     label: "Visual style",
-    description: "New pieces with photos close to the styles in your history.",
+    description: "New pieces with photos close to the styles in this history.",
   },
   {
     id: "graph",
@@ -35,14 +36,14 @@ export const STRATEGIES: readonly StrategyInfo[] = [
   },
 ];
 
-/** Strategies offered: personalized ranking only when the server has a trained ranker. */
+/** Strategies offered: personalised ranking only when the server has a trained ranker. */
 export function availableStrategies(rankingEnabled: boolean): StrategyInfo[] {
   return STRATEGIES.filter((s) => rankingEnabled || s.id !== "learned");
 }
 
 /** Display names of the strategies in the evaluation results (scripts.evaluate). */
 export const EVALUATED_NAMES: Record<string, string> = {
-  learned: "Personalized ranking",
+  learned: "Personalised ranking",
   repeat: "Buy again + best-sellers",
   popularity: "Recent best-sellers",
   popularity_novel: "Best-sellers, new items only",

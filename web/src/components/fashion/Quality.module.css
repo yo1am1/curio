@@ -214,16 +214,6 @@
   line-height: 1.55;
 }
 
-.json {
-  margin: 0;
-  padding: 0.75rem;
-  border-radius: var(--radius-sm);
-  background: var(--bg-sunk);
-  font-size: 0.78rem;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
 .chart svg {
   max-width: 100%;
 }
