@@ -5,6 +5,7 @@ requests that match no API route:
 
 - `/assets/<file>`: the hashed bundles Vite writes to `dist/assets` (cached for a year);
 - `/<file>`: other top-level files in `dist`, such as `favicon.svg`;
+- `/`: `index.html`, whatever the `Accept` header, so `curl` and uptime checks see the app;
 - any other path a browser navigates to (an `Accept` header naming `text/html`): `index.html`,
   so a deep link such as `/ask/books` opens the app, which routes it.
 
@@ -49,7 +50,7 @@ def web_file(dist: Path, path: str, accept: str) -> tuple[Path, dict[str, str]] 
     if top_level and (found := _inside(dist, name)) is not None:
         return found, REVALIDATE
     index = dist / "index.html"
-    if "text/html" in accept and index.is_file():
+    if (path == "/" or "text/html" in accept) and index.is_file():
         return index, REVALIDATE
     return None
 

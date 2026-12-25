@@ -86,7 +86,22 @@ describe("cocktail requests", () => {
     expect(pantryBody({ ingredients: [], alcohol: "any", maxMissing: 2 }, noTastes)).toBeNull();
     expect(
       pantryBody({ ingredients: ["Gin", "Tonic water"], alcohol: "any", maxMissing: 7 }, noTastes),
-    ).toEqual({ ingredients: ["Gin", "Tonic water"], alcohol: "any", max_missing: 3, top_k: 9 });
+    ).toEqual({
+      ingredients: ["Gin", "Tonic water"],
+      alcohol: "any",
+      max_missing: 3,
+      exclude_ingredients: [],
+      top_k: 9,
+    });
+  });
+
+  it("leaves remembered avoided ingredients out of the pantry, unless they are picked", () => {
+    const tastes = { ...noTastes, avoided_ingredients: ["Egg white", "gin"] };
+    const body = pantryBody(
+      { ingredients: ["Gin", "Lemon"], alcohol: "any", maxMissing: 1 },
+      tastes,
+    );
+    expect(body?.exclude_ingredients).toEqual(["Egg white"]);
   });
 });
 

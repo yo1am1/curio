@@ -49,6 +49,7 @@ from curio.domains.books.catalog import (
     trusted_cover_url,
 )
 from curio.domains.books.taxonomy import MAX_TAGS, genres_for, is_descriptive, shelf_label
+from scripts.download import with_retries
 
 SOURCE_COMMIT = "6dd165b555a7b47b2dd36743a425776e641ff50c"
 DEFAULT_SOURCE = f"https://raw.githubusercontent.com/zygmuntz/goodbooks-10k/{SOURCE_COMMIT}"
@@ -130,7 +131,16 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
 
 
 def fetch(source: str, file: SourceFile, target: Path, *, verify: bool = True) -> Path:
-    """Copy `file` from `source` (folder or https base URL) to `target`, checking its SHA-256."""
+    """Copy `file` from `source` (folder or https base URL) to `target`, checking its SHA-256.
+    A transient download failure is retried from the start of the file."""
+    digest = with_retries(lambda: _copy(source, file, target))
+    if verify and digest != file.sha256:
+        raise ValueError(f"SHA-256 mismatch for {file.path}: expected {file.sha256}, got {digest}")
+    return target
+
+
+def _copy(source: str, file: SourceFile, target: Path) -> str:
+    """Write `file` to `target` and return its SHA-256."""
     digest = hashlib.sha256()
     size = 0
     with target.open("wb") as out:
@@ -140,11 +150,7 @@ def fetch(source: str, file: SourceFile, target: Path, *, verify: bool = True) -
                 raise ValueError(f"{file.path} is larger than {file.max_bytes} bytes")
             digest.update(chunk)
             out.write(chunk)
-    if verify and digest.hexdigest() != file.sha256:
-        raise ValueError(
-            f"SHA-256 mismatch for {file.path}: expected {file.sha256}, got {digest.hexdigest()}"
-        )
-    return target
+    return digest.hexdigest()
 
 
 def _chunks(source: str, file: SourceFile) -> Iterable[bytes]:

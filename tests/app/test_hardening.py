@@ -580,3 +580,54 @@ def test_a_file_error_inside_a_turn_is_500_not_502(cocktail_catalog, error) -> N
     assert not _from_provider(error)
     # Connection and timeout errors (OSErrors too) stay the provider's.
     assert _from_provider(ConnectionResetError()) and _from_provider(TimeoutError())
+
+
+@pytest.mark.parametrize(
+    ("body", "field"),
+    [
+        (b'{"query": "\\ud800 rum"}', "query"),
+        (b'{"query": "rum", "top_k": NaN}', "top_k"),
+        (b'{"query": "rum", "top_k": 1e999}', "top_k"),
+    ],
+)
+def test_values_json_cannot_echo_are_422_not_500(cocktail_catalog, body, field) -> None:
+    cocktails = CocktailServices(cocktail_catalog, CocktailRecommender(cocktail_catalog))
+    app = create_app(serve(cocktails=cocktails), settings=settings())
+    with TestClient(app, raise_server_exceptions=False) as client:
+        headers = {"content-type": "application/json"}
+        response = client.post("/cocktails/search", content=body, headers=headers)
+    assert response.status_code == 422
+    (problem,) = response.json()["detail"]
+    # The shape the web app reads, without the rejected value.
+    assert set(problem) == {"type", "loc", "msg"}
+    assert problem["loc"] == ["body", field] and problem["msg"]
+
+
+def test_a_png_with_an_oversized_text_chunk_is_a_400() -> None:
+    from fastapi import HTTPException, UploadFile
+    from PIL.PngImagePlugin import PngInfo
+
+    text = PngInfo()
+    text.add_text("note", "x" * (2 << 20), zip=True)
+    out = io.BytesIO()
+    Image.new("RGB", (64, 64), "red").save(out, format="PNG", pnginfo=text)
+    size = out.tell()
+    out.seek(0)
+    with pytest.raises(HTTPException) as refused:
+        api_module._read_image(UploadFile(out, size=size))
+    assert refused.value.status_code == 400
+
+
+def test_given_settings_decide_the_data_and_the_web_app(monkeypatch, tmp_path) -> None:
+    """The environment's settings, here ones that must not be read, never replace them."""
+
+    def environment() -> Settings:
+        raise AssertionError("create_app(settings=...) read the environment's settings")
+
+    monkeypatch.setattr(api_module, "get_settings", environment)
+    given = settings(
+        data_dir=tmp_path / "data", qdrant_path=tmp_path / "q", serve_web=False, llm_model=None
+    )
+    with TestClient(create_app(settings=given)) as client:
+        assert not any(domain["enabled"] for domain in client.get("/domains").json())
+        assert client.get("/", headers={"accept": "text/html"}).status_code == 404

@@ -20,7 +20,9 @@ Ingredient matching:
 - Similar recipes compare `FAMILIES` of ingredients ("Lime" ~ "Lime juice", "White rum" ~
   "Light rum").
 
-Free-text search also maps flavour words to ingredient hints (`FLAVOURS`: "fresh", "creamy",
+Free-text search reads "no egg" or "without lime" as an exclusion when the words name a catalog
+ingredient, and lists nothing for text it cannot read (another script, bare punctuation). It
+also maps flavour words to ingredient hints (`FLAVOURS`: "fresh", "creamy",
 "fruity", ...) and reads "alcohol-free", "non-alcoholic" or "mocktail" as the alcohol filter.
 """
 
@@ -159,13 +161,33 @@ MAX_REASON_ITEMS = 3
 MIN_PREFIX = 3
 _STOPWORDS = frozenset({"a", "an", "and", "the", "of", "with", "in", "on", "for", "to", "or"})
 _TOKEN = re.compile(r"[a-z0-9]+")
+# "no egg", "without lime or mint": words that turn the ingredient after them into an
+# exclusion, words that may stand between, and the longest ingredient name tried.
+_EXCLUDING = frozenset({"no", "without"})
+_EXCLUDED_ARTICLES = frozenset({"any", "a", "an", "the"})
+MAX_EXCLUDED_WORDS = 4
+
+
+def _fold(text: str) -> str:
+    folded = unicodedata.normalize("NFKD", text.casefold())
+    return "".join(ch for ch in folded if not unicodedata.combining(ch))
+
+
+def _raw_tokens(text: str) -> list[str]:
+    return _TOKEN.findall(_fold(text))
+
+
+def _unreadable(text: str) -> bool:
+    """Whether text says something the index cannot read: words in another script ("モヒート")
+    or bare punctuation. Blank text and stopwords alone are a browse."""
+    folded = _fold(text).strip()
+    other_script = any(ch.isalpha() and not ch.isascii() for ch in folded)
+    return other_script or bool(folded and not _TOKEN.search(folded))
 
 
 def tokens(text: str) -> list[str]:
     """Lowercase, accent-free words without stopwords ("Crème de Cassis" -> creme, cassis)."""
-    folded = unicodedata.normalize("NFKD", text.casefold())
-    ascii_text = "".join(ch for ch in folded if not unicodedata.combining(ch))
-    return [t for t in _TOKEN.findall(ascii_text) if t not in _STOPWORDS]
+    return [t for t in _raw_tokens(text) if t not in _STOPWORDS]
 
 
 def term(word: str) -> str:
@@ -225,9 +247,17 @@ class CocktailRecommender:
         self._ingredient_idf, self._ingredient_vectors = _ingredient_matrix(self._recipes)
 
     def search(self, query: CocktailQuery) -> list[CocktailHit]:
-        words, alcohol_free = _alcohol_words(tokens(query.query))
+        kept, unwanted = self._exclusion_words(_raw_tokens(query.query))
+        words, alcohol_free = _alcohol_words([t for t in kept if t not in _STOPWORDS])
         if alcohol_free and query.alcohol == "any":
             query = query.model_copy(update={"alcohol": "non_alcoholic"})
+        # Exclusions the client sends with every search (remembered tastes) ask for nothing.
+        narrowed = bool(unwanted or query.ingredients or query.category or query.alcohol != "any")
+        if not words and not narrowed and _unreadable(query.query):
+            return []
+        if unwanted:
+            excluded_names = list(dict.fromkeys([*query.exclude_ingredients, *unwanted]))
+            query = query.model_copy(update={"exclude_ingredients": excluded_names})
         required = _filters(query.ingredients)
         excluded = _filters(query.exclude_ingredients)
         named = query.query.casefold()
@@ -251,12 +281,7 @@ class CocktailRecommender:
         if vector is None:
             if words:
                 return []  # no recipe uses any query word
-            has_filters = bool(
-                query.ingredients
-                or query.exclude_ingredients
-                or query.category
-                or query.alcohol != "any"
-            )
+            has_filters = narrowed or bool(query.exclude_ingredients)
             ranked = sorted(candidates, key=lambda row: self._name_order(row))
             scores = dict.fromkeys(ranked, 1.0 if has_filters else 0.0)
         else:
@@ -310,7 +335,11 @@ class CocktailRecommender:
         max_missing: int = 2,
         top_k: int = 10,
         shots: bool = False,
+        exclude_ingredients: Sequence[str] = (),
     ) -> list[PantryMatch]:
+        """Drinks to make from `ingredients`, fewest missing first. `exclude_ingredients` drops
+        recipes as search exclusions do; never an allergen guarantee."""
+        excluded = _filters(exclude_ingredients)
         covered = pantry_coverage(ingredients)
         if not covered or top_k < 1:
             return []
@@ -325,6 +354,8 @@ class CocktailRecommender:
             if not _alcohol_ok(cocktail, alcohol) or is_crude(cocktail):
                 continue
             if is_shot(cocktail) and not shots:
+                continue
+            if not self._ingredients_ok(row, (), excluded):
                 continue
             recipe = self._recipes[row]
             have = [i.name for i in recipe if has(i) or i.key in PANTRY_STAPLES]
@@ -408,6 +439,47 @@ class CocktailRecommender:
         return all(_filter_hits(f, recipe) for f in required) and not any(
             _filter_hits(f, recipe) for f in excluded
         )
+
+    def _exclusion_words(self, words: Sequence[str]) -> tuple[list[str], list[str]]:
+        """The query's words without its exclusions, and the catalog ingredients it excludes:
+        "gin without lime or mint" -> [gin], [lime, mint]. Each is the longest phrase after
+        "no" or "without" that some recipe's ingredient matches; other words stay as they
+        are ("no fuss"), and so does "no alcohol", which `_alcohol_words` reads."""
+        kept: list[str] = []
+        excluded: list[str] = []
+        at = 0
+        while at < len(words):
+            word = words[at]
+            at += 1
+            found, end = self._ingredient_at(words, at) if word in _EXCLUDING else ("", at)
+            if not found:
+                kept.append(word)
+            while found:
+                if found == "alcohol":
+                    kept += [word, found]
+                else:
+                    excluded.append(found)
+                at = end
+                # "no mint and rum" may want the rum; "no mint or rum" does not.
+                joiner = words[at] if at < len(words) else ""
+                joined = joiner in ("or", "nor") or (joiner == "and" and word == "without")
+                found, end = self._ingredient_at(words, at + 1) if joined else ("", at)
+        return kept, excluded
+
+    def _ingredient_at(self, words: Sequence[str], at: int) -> tuple[str, int]:
+        """The longest run of words from `at` that names a catalog ingredient (or "alcohol"),
+        and where it ends; ("", at) when none does."""
+        while at < len(words) and words[at] in _EXCLUDED_ARTICLES:
+            at += 1
+        if words[at : at + 1] == ["alcohol"]:
+            return "alcohol", at + 1
+        for end in range(min(len(words), at + MAX_EXCLUDED_WORDS), at, -1):
+            if words[at] in _STOPWORDS or words[end - 1] in _STOPWORDS:
+                continue
+            phrase = " ".join(words[at:end])
+            if any(_filter_hits(f, recipe) for f in _filters([phrase]) for recipe in self._recipes):
+                return phrase, end
+        return "", at
 
     def _query_concepts(self, words: Sequence[str]) -> list[dict[str, float]]:
         """Per known query word, the vocabulary words it stands for with their weights: the

@@ -350,6 +350,7 @@ def test_what_can_i_make(web):
         "ingredients": ["Gin", "Lime Juice", "Tonic Water"],
         "alcohol": "any",
         "max_missing": 1,
+        "exclude_ingredients": [],
         "top_k": 9,
     }
     found = results(web, "Drinks you can make")
