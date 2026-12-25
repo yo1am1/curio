@@ -1,5 +1,5 @@
 /** Session and chat actions with their side effects: API calls and toasts. */
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useMemo } from "react";
 
 import { ApiError, getJson } from "../api/client";
 import { streamChat } from "../api/stream";
@@ -7,6 +7,7 @@ import type { AssistantReply, Book, Cocktail, Domain, PendingAction, Product } f
 import { MAX_SHORTLIST, type PolicySetting } from "../domains/registry";
 import { productName } from "../domains/format";
 import { useToast } from "../ui/toast";
+import { leftOut } from "./approval";
 import { useStores } from "./stores";
 import {
   type ChatEntry,
@@ -32,7 +33,7 @@ import {
 
 /** A decision whose reply was lost (the connection dropped): the server may have applied it. */
 export const DECISION_LOST =
-  "The reply to your decision was lost, so it may already have been applied. Ask again to see where things stand.";
+  "The reply to your decision was lost, so it may already have been applied. Approve or decline again to check.";
 
 const fetchOrNull =
   <T>(path: (id: number) => string) =>
@@ -102,11 +103,16 @@ export function useSessionActions() {
   );
 }
 
+/** The proposal a decision answers, and what the transcript then says became of it. */
+interface Resolution {
+  index: number;
+  text: string;
+}
+
 /** The chat of one domain: send a message, answer a proposal, start over. */
 export function useChatActions(domain: Domain) {
-  const { chats, session, chatSession } = useStores();
+  const { chats, session, chatSession, plan, turns } = useStores();
   const actions = useSessionActions();
-  const controller = useRef<AbortController | null>(null);
 
   const update = useCallback(
     (change: (chat: DomainChat) => DomainChat) => {
@@ -116,8 +122,10 @@ export function useChatActions(domain: Domain) {
   );
 
   const finish = useCallback(
-    async (reply: AssistantReply, user: ChatEntry, resolve?: number) => {
+    async (reply: AssistantReply, user: ChatEntry, signal: AbortSignal, resolve?: Resolution) => {
       await actions.applyReply(reply);
+      // A new conversation started meanwhile: what was approved is saved, the turn is dropped.
+      if (signal.aborted) return;
       // Follow-ups ("cheaper shoes", "another book", "save it") refer to the latest plan.
       if (reply.outfit) session.set((s) => ({ ...s, outfit: reply.outfit?.state ?? null }));
       if (reply.evening) session.set((s) => ({ ...s, evening: reply.evening?.state ?? null }));
@@ -128,12 +136,8 @@ export function useChatActions(domain: Domain) {
         failed: null,
         entries: [
           ...chat.entries.map((entry, index) =>
-            index === resolve
-              ? {
-                  ...entry,
-                  resolution: user.content === "Approved" ? "Approved." : "Declined.",
-                  decisionError: undefined,
-                }
+            index === resolve?.index
+              ? { ...entry, resolution: resolve.text, decisionError: undefined }
               : entry,
           ),
           user,
@@ -148,11 +152,11 @@ export function useChatActions(domain: Domain) {
     async (
       payload: ReturnType<typeof messagePayload>,
       user: ChatEntry,
-      resolve?: number,
+      resolve?: Resolution,
     ): Promise<boolean> => {
-      controller.current?.abort();
+      turns.get(domain)?.abort();
       const abort = new AbortController();
-      controller.current = abort;
+      turns.set(domain, abort);
       update((chat) => ({
         ...chat,
         failed: null,
@@ -170,10 +174,11 @@ export function useChatActions(domain: Domain) {
           },
           abort.signal,
         );
-        await finish(reply, user, resolve);
+        if (abort.signal.aborted) return false;
+        await finish(reply, user, abort.signal, resolve);
         return true;
       } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") return false;
+        if (abort.signal.aborted) return false;
         const message =
           error instanceof ApiError ? error.message : "The assistant failed. Please try again.";
         update((chat) => {
@@ -188,7 +193,7 @@ export function useChatActions(domain: Domain) {
             ...chat,
             running: null,
             entries: chat.entries.map((entry, index) =>
-              index === resolve
+              index === resolve.index
                 ? {
                     ...entry,
                     decisionError: lost ? DECISION_LOST : message,
@@ -201,7 +206,7 @@ export function useChatActions(domain: Domain) {
         return false;
       }
     },
-    [finish, update],
+    [domain, finish, turns, update],
   );
 
   return useMemo(
@@ -226,23 +231,32 @@ export function useChatActions(domain: Domain) {
           approved ? edits : null,
           chatSession,
         );
+        const without = approved ? leftOut(action, edits) : [];
+        const text = !approved
+          ? "Declined."
+          : without.length
+            ? `Approved without: ${without.join(", ")}.`
+            : "Approved.";
         const user: ChatEntry = {
           id: entryId(),
           role: "user",
           content: approved ? "Approved" : "Declined",
         };
-        void run(payload, user, index);
+        void run(payload, user, { index, text });
       },
       reset: () => {
-        controller.current?.abort();
+        turns.get(domain)?.abort();
         update(() => emptyChat());
         if (domain === "fashion") session.set((s) => ({ ...s, outfit: null }));
-        if (domain === "evening") session.set((s) => ({ ...s, evening: null }));
+        // The plan on the Plan my evening page is still there to ask about.
+        if (domain === "evening") {
+          session.set((s) => ({ ...s, evening: plan.get()?.state ?? null }));
+        }
       },
       dismissFailure: () => {
         update((chat) => ({ ...chat, failed: null }));
       },
     }),
-    [chatSession, chats, domain, run, session, update],
+    [chatSession, chats, domain, plan, run, session, turns, update],
   );
 }

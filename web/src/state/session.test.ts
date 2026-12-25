@@ -5,9 +5,13 @@ import {
   CHAT_SESSION_KEY,
   chatPayload,
   decisionPayload,
+  emptyChats,
   historyItem,
+  INTERRUPTED,
+  loadChats,
   loadChatSession,
   newSessionId,
+  saveChats,
   type ChatEntry,
 } from "./chat";
 import {
@@ -25,7 +29,7 @@ import {
   SESSION_KEY,
   type Session,
 } from "./session";
-import { createAppStores } from "./stores";
+import { createAppStores, followOtherTabs } from "./stores";
 import { proposal } from "../test/fixtures";
 
 function filled(): Session {
@@ -190,6 +194,74 @@ describe("session state", () => {
       items,
     ));
     expect(session.cocktailPreferences.alcohol_free).toBe(true);
+  });
+
+  it("names the lists that were full when an evening is saved", () => {
+    const items: EffectItems = {
+      products: new Map(),
+      cocktails: new Map([[7, cocktail(7)]]),
+      books: new Map([[50, book(50)]]),
+    };
+    const reply = {
+      applied: [{ kind: "evening" as const, book_ids: [50], drink_ids: [7] }],
+    };
+    const messages = (session: Session) =>
+      applyEffects(session, reply, items).notices.map((notice) => notice.message);
+    const ids = Array.from({ length: 20 }, (_, index) => 100 + index);
+    const books = { ...emptySession(), readingList: ids.map((id) => book(id)) };
+    expect(messages(books)).toEqual([
+      "Saved the evening: Drink 7.",
+      "Your reading list holds up to 20 books.",
+    ]);
+    expect(messages({ ...books, cocktailShortlist: ids.map((id) => cocktail(id)) })).toEqual([
+      "Your reading list holds up to 20 books.",
+      "Your shortlist holds up to 20 drinks.",
+    ]);
+    const saved = applyEffects(emptySession(), reply, items).session;
+    expect(messages(saved)).toEqual(["Everything was already saved."]);
+  });
+
+  it("follows what another tab saves, but keeps its own current evening", () => {
+    const here = createAppStores(localStorage, sessionStorage);
+    const stop = followOtherTabs(here, localStorage);
+    const evening = { occasion: "date night", theme: "romantic" as const, alcohol_free: false };
+    here.session.set((s) => ({ ...s, evening }));
+    // Another tab has its own stores over the same storage; the browser tells this tab.
+    const other = createAppStores(localStorage, undefined);
+    const tell = (key: string | null) =>
+      window.dispatchEvent(new StorageEvent("storage", { key, storageArea: localStorage }));
+    other.session.set((s) => ({ ...s, readingList: [book(5)], evening: null }));
+    tell(SESSION_KEY);
+    expect(here.session.get().readingList).toHaveLength(1);
+    expect(here.session.get().evening).toEqual(evening);
+    here.session.set((s) => ({ ...s, cocktailShortlist: [cocktail(7)] }));
+    const stored = loadSession(localStorage);
+    expect([stored.readingList.length, stored.cocktailShortlist.length]).toEqual([1, 1]);
+    // Cleared storage empties the lists, and is not written back.
+    localStorage.clear();
+    tell(null);
+    expect(here.session.get().readingList).toEqual([]);
+    expect(localStorage.getItem(SESSION_KEY)).toBeNull();
+    stop();
+  });
+
+  it("stores a failed or unfinished message, but not an unfinished decision", () => {
+    const running = (decision: boolean) => {
+      const chats = emptyChats();
+      chats.books = { ...chats.books, running: { message: "Dune", steps: [], decision } };
+      saveChats(sessionStorage, chats);
+      return loadChats(sessionStorage).books;
+    };
+    expect(running(false)).toEqual({
+      entries: [],
+      running: null,
+      failed: { message: "Dune", error: INTERRUPTED },
+    });
+    expect(running(true).failed).toBeNull();
+    const chats = emptyChats();
+    chats.books = { ...chats.books, failed: { message: "Dune", error: "It failed." } };
+    saveChats(sessionStorage, chats);
+    expect(loadChats(sessionStorage).books.failed).toEqual(chats.books.failed);
   });
 
   it("keeps memory within the API's limits, newest values winning", () => {
