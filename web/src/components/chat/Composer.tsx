@@ -1,20 +1,24 @@
 import { ArrowUp } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useId, useRef } from "react";
 
+import type { Domain } from "../../api/types";
+import { usePageState } from "../../state/pageState";
 import { Button } from "../../ui/Button";
 import styles from "./Composer.module.css";
 
-/** The message box: Enter sends, Shift+Enter adds a line. */
+/** The message box: Enter sends, Shift+Enter adds a line. An unsent draft is kept for the tab. */
 export function Composer({
+  domain,
   placeholder,
   busy,
   onSend,
 }: {
+  domain: Domain;
   placeholder: string;
   busy: boolean;
   onSend: (text: string) => void;
 }) {
-  const [text, setText] = useState("");
+  const [text, setText] = usePageState(`draft.${domain}`, "");
   const area = useRef<HTMLTextAreaElement>(null);
   const id = useId();
   const submit = (event?: { preventDefault: () => void }) => {

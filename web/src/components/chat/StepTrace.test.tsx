@@ -73,7 +73,7 @@ describe("StepTrace", () => {
       />,
     );
     expect(screen.getByText("failed")).toBeInTheDocument();
-    expect(screen.getByText("waiting for you")).toBeInTheDocument();
+    expect(screen.getByText("asked for your approval")).toBeInTheDocument();
     expect(screen.getByText("Shortlist proposal")).toBeInTheDocument();
   });
 });

@@ -72,6 +72,7 @@ function Feedback({ entry, question }: { entry: ChatEntry; question: string }) {
       })
       .catch(() => {
         setRating(null);
+        toast("Your rating was not sent. Please try again.", "error");
       });
   };
   return (
@@ -116,17 +117,16 @@ function ProposalNote({ entry, open }: { entry: ChatEntry; open: boolean }) {
     );
   }
   const status = entry.resolution ?? "No longer pending.";
-  const Icon =
-    entry.resolution === "Approved."
-      ? Check
-      : entry.resolution === "Declined."
-        ? X
-        : ShieldQuestion;
+  const Icon = entry.resolution?.startsWith("Approved")
+    ? Check
+    : entry.resolution === "Declined."
+      ? X
+      : ShieldQuestion;
   return (
     <div className={styles.proposal} data-state={entry.resolution ? "resolved" : "stale"}>
       <Icon size={16} aria-hidden="true" />
       <div>
-        <p className={styles.proposalTitle}>Needs your approval</p>
+        <p className={styles.proposalTitle}>Approval request</p>
         {action.summary ? <p className={styles.proposalSummary}>{action.summary}</p> : null}
         <p className={styles.proposalStatus}>{status}</p>
       </div>

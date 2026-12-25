@@ -1,11 +1,12 @@
 import { useMutation } from "@tanstack/react-query";
-import { Info, Moon } from "lucide-react";
+import { Moon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
 
 import { postJson } from "../../api/client";
 import { useServed } from "../../api/queries";
 import type { EveningPlan, EveningRequest, EveningSwap, OutfitSlot } from "../../api/types";
+import { usePageState } from "../../state/pageState";
 import { useStores } from "../../state/stores";
 import { useStore } from "../../state/store";
 import { eveningTastes } from "../../state/session";
@@ -25,49 +26,96 @@ const AUDIENCES = [
 ] as const;
 
 type Audience = (typeof AUDIENCES)[number]["value"];
+const isAudience = (value: unknown): value is Audience | null =>
+  value === null || AUDIENCES.some((audience) => audience.value === value);
+
+/** What a screen reader hears when a new plan arrives. */
+function announcement(plan: EveningPlan): string {
+  const names = [
+    plan.outfit ? "an outfit" : null,
+    plan.book?.book.title,
+    plan.drink?.cocktail.name,
+  ].filter((name) => name != null);
+  if (!names.length) return "No part of the evening could be planned.";
+  const last = names.pop();
+  return `Your evening is ready: ${names.length ? `${names.join(", ")} and ` : ""}${last}.`;
+}
+
+/** How much of a new plan must show before the page leaves the scroll position alone. */
+const PLAN_IN_VIEW = 160;
+
+/** Mounted with each new plan (not with a swap, or a plan restored after a reload): scrolls to
+ * the plan when it landed out of sight, as it does below the form on a phone. */
+function ScrollToPlan({ target }: { target: RefObject<HTMLElement | null> }) {
+  useEffect(() => {
+    const top = target.current?.getBoundingClientRect().top ?? 0;
+    if (top >= 0 && top <= window.innerHeight - PLAN_IN_VIEW) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    target.current?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+  }, [target]);
+  return null;
+}
 
 export function EveningPage() {
   const stores = useStores();
+  const { next: takeNumber, isLatest } = stores.planRequests;
   const plan = useStore(stores.plan, (p) => p);
   const toast = useToast();
   const domains = useServed();
   const served = domains.get("evening");
   // Without the fashion catalog the plan has no outfit, so its controls are not offered.
   const outfits = domains.get("fashion")?.enabled ?? false;
-  const [occasion, setOccasion] = useState("");
-  const [useBudget, setUseBudget] = useState(false);
-  const [budget, setBudget] = useState(100);
-  const [audience, setAudience] = useState<Audience | null>(null);
-  const [alcoholFree, setAlcoholFree] = useState(false);
+  const [occasion, setOccasion] = usePageState("evening.occasion", "");
+  const [useBudget, setUseBudget] = usePageState("evening.use-budget", false);
+  const [budget, setBudget] = usePageState("evening.budget", 100);
+  const [audience, setAudience] = usePageState<Audience | null>(
+    "evening.audience",
+    null,
+    isAudience,
+  );
+  const [alcoholFree, setAlcoholFree] = usePageState("evening.alcohol-free", false);
   const [error, setError] = useState<string | null>(null);
   const [planKey, setPlanKey] = useState(0);
   const [saving, setSaving] = useState(false);
   const [swapping, setSwapping] = useState<string | null>(null);
+  const [status, setStatus] = useState("");
+  const result = useRef<HTMLElement>(null);
   const occasionId = useId();
   const budgetId = useId();
 
+  function show(next: EveningPlan) {
+    stores.plan.set(next);
+    // The evening's chat works on the same plan ("another drink").
+    stores.session.set((session) => ({ ...session, evening: next.state }));
+  }
+
   const planning = useMutation({
     mutationFn: (body: EveningRequest) => postJson<EveningPlan>("/evening/plan", body),
-    onSuccess: (result) => {
-      stores.plan.set(result);
+    onMutate: takeNumber,
+    onSuccess: (next, _body, number) => {
+      if (!isLatest(number)) return;
+      show(next);
       setPlanKey((key) => key + 1);
+      setStatus(announcement(next));
     },
-    onError: (failure) => {
-      setError(failure.message);
+    onError: (failure, _body, number) => {
+      if (isLatest(number)) setError(failure.message);
     },
   });
 
   const swapping_ = useMutation({
     mutationFn: (body: EveningSwap) => postJson<EveningPlan>("/evening/swap", body),
-    onSuccess: (result) => {
-      stores.plan.set(result);
-      if (result.change) toast(result.change, "info");
+    onMutate: takeNumber,
+    onSuccess: (next, _body, number) => {
+      if (!isLatest(number)) return;
+      show(next);
+      if (next.change) toast(next.change, "info");
     },
-    onError: (failure) => {
-      toast(failure.message, "error");
+    onError: (failure, _body, number) => {
+      if (isLatest(number)) toast(failure.message, "error");
     },
-    onSettled: () => {
-      setSwapping(null);
+    onSettled: (_next, _failure, _body, number) => {
+      if (isLatest(number)) setSwapping(null);
     },
   });
 
@@ -86,6 +134,8 @@ export function EveningPage() {
     if (outfits && useBudget) body.budget = budget || 100;
     if (outfits && audience) body.audience = audience;
     if (alcoholFree) body.alcohol_free = true;
+    setStatus("");
+    setSwapping(null);
     planning.mutate(body);
   }
 
@@ -95,6 +145,7 @@ export function EveningPage() {
     if (slot) body.slot = slot;
     const tastes = eveningTastes(stores.session.get());
     if (Object.keys(tastes).length) body.tastes = tastes;
+    setStatus("");
     setSwapping(slot ? `${part}:${slot}` : part);
     swapping_.mutate(body);
   }
@@ -103,14 +154,8 @@ export function EveningPage() {
     <div className={styles.page}>
       <PageHeader
         title="Plan my evening"
-        intro="Tell Curio the occasion. It picks one theme and plans a book, a drink paired with that book and, when fashion is served, an outfit, and says why they go together."
+        intro={`Tell Curio the occasion. It plans ${outfits ? "an outfit, a book" : "a book"} and a drink around one theme, and says why they go together.`}
       />
-      {served?.enabled && served.hint ? (
-        <p className={styles.hint} role="note">
-          <Info size={16} aria-hidden="true" />
-          <span>{served.hint}</span>
-        </p>
-      ) : null}
       <form className={styles.form} onSubmit={submit} aria-label="Plan an evening">
         <div className={styles.chips} role="group" aria-label="Occasions">
           {OCCASIONS.map((chip) => (
@@ -199,7 +244,7 @@ export function EveningPage() {
             variant="primary"
             size="lg"
             icon={<Moon />}
-            disabled={planning.isPending}
+            aria-disabled={planning.isPending}
           >
             {planning.isPending ? "Planning…" : "Plan my evening"}
           </Button>
@@ -210,7 +255,20 @@ export function EveningPage() {
           ) : null}
         </div>
       </form>
-      <section className={styles.result} aria-label="Your evening" aria-busy={planning.isPending}>
+      {served?.enabled && served.hint ? (
+        <p className={styles.hint} role="note">
+          {served.hint}
+        </p>
+      ) : null}
+      <p className="visually-hidden" role="status" data-testid="evening-status">
+        {status}
+      </p>
+      <section
+        ref={result}
+        className={styles.result}
+        aria-label="Your evening"
+        aria-busy={planning.isPending}
+      >
         <AnimatePresence mode="wait" initial={false}>
           {plan ? (
             <motion.div
@@ -220,6 +278,7 @@ export function EveningPage() {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.25 }}
             >
+              {planKey ? <ScrollToPlan key={planKey} target={result} /> : null}
               <EveningPlanView
                 plan={plan}
                 planKey={String(planKey)}
@@ -227,6 +286,7 @@ export function EveningPage() {
                   kind: "page",
                   swap,
                   busy: swapping,
+                  waiting: planning.isPending || swapping !== null,
                   save: () => {
                     setSaving(true);
                   },

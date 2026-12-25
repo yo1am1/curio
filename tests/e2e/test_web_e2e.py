@@ -48,7 +48,7 @@ def test_a_visit_lands_on_plan_my_evening(web):
         expect(pages.get_by_role("link", name="Ask Curio")).to_be_visible()
     # A deep link opens its page, also after a reload (the API's SPA fallback).
     web.open("/ask/cocktails")
-    expect(web.page.get_by_role("heading", name="Mix something new tonight.")).to_be_visible()
+    expect(web.page.get_by_role("heading", name="Ask Curio about cocktails")).to_be_visible()
     for path, heading in (
         ("/reading/moods", "Books"),
         ("/drinks/pantry", "Cocktails"),
@@ -89,7 +89,7 @@ def test_plan_an_evening_swap_the_book_and_save_it(web):
     assert count >= 3
     ticks.first.uncheck()  # narrow: leave the first piece out
     web.shot("04-evening-save")
-    dialog.get_by_role("button", name="Approve").click()
+    dialog.get_by_role("button", name="Save").click()
     expect(dialog).to_be_hidden()
     session = web.session()
     saved = (
@@ -102,7 +102,7 @@ def test_plan_an_evening_swap_the_book_and_save_it(web):
 @pytest.mark.fashion
 def test_fashion_chat_streams_its_steps_and_is_verified(web):
     web.open("/ask/fashion")
-    expect(web.page.get_by_role("heading", name="Find your next favorite.")).to_be_visible()
+    expect(web.page.get_by_role("heading", name="Ask Curio about fashion")).to_be_visible()
     box = web.page.get_by_label("Message Curio")
     box.fill("Black trousers under €30")
     box.press("Enter")
@@ -146,7 +146,7 @@ def test_fashion_approval_narrowed_before_approving(web):
     expect(drawer).to_be_hidden(timeout=120_000)
     panel = web.page.get_by_test_id("session-panel")
     expect(panel.get_by_role("heading", name=re.compile(r"Shortlist · 1"))).to_be_visible()
-    expect(web.page.get_by_text("Approved.", exact=True)).to_be_visible()
+    expect(web.page.get_by_text(re.compile(r"^Approved without: "))).to_be_visible()
     decision = web.chat_bodies[-1]["decision"]
     assert decision["approved"] is True
     proposed = decision["action"]["args"]["product_ids"]

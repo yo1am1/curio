@@ -26,7 +26,7 @@ export interface ChatEntry {
   content: string;
   /** The API's reply, for an assistant turn. */
   reply?: AssistantReply;
-  /** A proposal answered: "Approved." or "Declined." */
+  /** A proposal answered: "Approved.", "Approved without: …" or "Declined." */
   resolution?: string;
   /** Why the last decision failed: a refusal (nothing was applied, so it can be retried),
    * or a lost reply (it may already have been applied). */
@@ -44,6 +44,9 @@ export interface DomainChat {
   failed: { message: string; error: string } | null;
 }
 
+/** Shown with a message whose turn was cut off by a reload. */
+export const INTERRUPTED = "This was interrupted before Curio answered.";
+
 export type ChatState = Record<Domain, DomainChat>;
 
 export function emptyChat(): DomainChat {
@@ -54,21 +57,41 @@ export function emptyChats(): ChatState {
   return { fashion: emptyChat(), cocktails: emptyChat(), books: emptyChat(), evening: emptyChat() };
 }
 
-/** Restore stored transcripts; an interrupted turn is not resumed. */
+function storedFailure(value: unknown): DomainChat["failed"] {
+  const { message, error } = (value ?? {}) as Record<string, unknown>;
+  return typeof message === "string" && typeof error === "string" ? { message, error } : null;
+}
+
+/** Restore stored transcripts; an interrupted turn is not resumed, but can be sent again. */
 export function loadChats(storage: Storage | undefined): ChatState {
   const raw = readStorage(storage, CHAT_KEY);
   const chats = emptyChats();
   if (!raw || typeof raw !== "object") return chats;
   for (const domain of Object.keys(chats) as Domain[]) {
-    const entries = (raw as Record<string, { entries?: unknown }>)[domain]?.entries;
-    if (Array.isArray(entries)) chats[domain] = { ...emptyChat(), entries: entries as ChatEntry[] };
+    const stored = (raw as Record<string, { entries?: unknown; failed?: unknown }>)[domain];
+    if (!Array.isArray(stored?.entries)) continue;
+    chats[domain] = {
+      entries: stored.entries as ChatEntry[],
+      running: null,
+      failed: storedFailure(stored.failed),
+    };
   }
   return chats;
 }
 
+/** The message to offer again after a reload: one that failed, or one still being answered. A
+ * decision is not a message: its proposal stays open and can be answered again. */
+function unanswered({ running, failed }: DomainChat): DomainChat["failed"] {
+  if (running && !running.decision) return { message: running.message, error: INTERRUPTED };
+  return failed;
+}
+
 export function saveChats(storage: Storage | undefined, chats: ChatState): void {
   const kept = Object.fromEntries(
-    Object.entries(chats).map(([domain, chat]) => [domain, { entries: chat.entries }]),
+    Object.entries(chats).map(([domain, chat]) => [
+      domain,
+      { entries: chat.entries, failed: unanswered(chat) },
+    ]),
   );
   writeStorage(storage, CHAT_KEY, kept);
 }

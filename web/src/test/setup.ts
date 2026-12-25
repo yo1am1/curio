@@ -10,7 +10,11 @@ afterEach(() => {
 
 // jsdom has no layout: give motion and scrolling what they need.
 if (!("scrollIntoView" in Element.prototype)) {
-  Object.defineProperty(Element.prototype, "scrollIntoView", { value: () => undefined });
+  Object.defineProperty(Element.prototype, "scrollIntoView", {
+    value: () => undefined,
+    configurable: true,
+    writable: true,
+  });
 }
 if (typeof window.matchMedia !== "function") {
   Object.defineProperty(window, "matchMedia", {

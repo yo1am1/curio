@@ -6,12 +6,11 @@ import {
   Leaf,
   RefreshCw,
   Shirt,
-  Sparkles,
   TrendingDown,
   Wine,
 } from "lucide-react";
 import { AnimatePresence, motion, stagger, type Variants } from "motion/react";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 
 import { productImageUrl } from "../../api/client";
 import { useServed } from "../../api/queries";
@@ -141,10 +140,26 @@ function BudgetMeter({ total, budget }: { total: number; budget?: number | null 
 
 function OutfitPart({ plan, actions }: { plan: EveningPlan; actions: PlanActions }) {
   const details = useDetails();
+  // A swapped piece brings its own buttons: the one just pressed hands the focus to its
+  // replacement, unless the visitor has moved on.
+  const pressed = useRef<{ button: HTMLElement; key: string; product: number } | null>(null);
+  const press = (button: HTMLElement, key: string, product: number) => {
+    pressed.current = { button, key, product };
+  };
+  const takeFocus = (button: HTMLElement | null, key: string, product: number) => {
+    const last = pressed.current;
+    if (!button || last?.key !== key || last.product === product) return;
+    pressed.current = null;
+    const focused = document.activeElement;
+    if (focused === last.button || focused === document.body) {
+      button.focus({ preventScroll: true });
+    }
+  };
   const part = plan.outfit;
   if (!part) return <Missing reason={missingReason(plan, "outfit")} />;
   const outfit = part.outfit;
   const active = actions.kind === "page" || actions.active;
+  const waiting = actions.kind === "page" && actions.waiting;
   return (
     <>
       <ul className={styles.pieces}>
@@ -191,8 +206,16 @@ function OutfitPart({ plan, actions }: { plan: EveningPlan; actions: PlanActions
                               icon={<RefreshCw className={busy ? styles.spin : undefined} />}
                               title={`Another ${label}`}
                               aria-label={`Swap the ${label}`}
-                              disabled={actions.kind === "page" && !!actions.busy}
-                              onClick={() => {
+                              ref={(node) => {
+                                takeFocus(node, `${slot.slot}:other`, product.product_id);
+                              }}
+                              aria-disabled={waiting}
+                              onClick={(event) => {
+                                press(
+                                  event.currentTarget,
+                                  `${slot.slot}:other`,
+                                  product.product_id,
+                                );
                                 if (actions.kind === "page") actions.swap("outfit", slot.slot);
                                 else actions.send(`Another ${label} for my evening`);
                               }}
@@ -205,8 +228,16 @@ function OutfitPart({ plan, actions }: { plan: EveningPlan; actions: PlanActions
                               icon={<TrendingDown />}
                               title={`A cheaper ${label}`}
                               aria-label={`A cheaper ${label}`}
-                              disabled={actions.kind === "page" && !!actions.busy}
-                              onClick={() => {
+                              ref={(node) => {
+                                takeFocus(node, `${slot.slot}:cheaper`, product.product_id);
+                              }}
+                              aria-disabled={waiting}
+                              onClick={(event) => {
+                                press(
+                                  event.currentTarget,
+                                  `${slot.slot}:cheaper`,
+                                  product.product_id,
+                                );
                                 if (actions.kind === "page")
                                   actions.swap("outfit", slot.slot, "cheaper");
                                 else actions.send(`Cheaper ${label}`);
@@ -246,6 +277,7 @@ function BookPart({ plan, actions }: { plan: EveningPlan; actions: PlanActions }
   if (!part) return <Missing reason={missingReason(plan, "book")} />;
   const book = part.book;
   const active = actions.kind === "page" || actions.active;
+  const waiting = actions.kind === "page" && actions.waiting;
   const busy = actions.kind === "page" && actions.busy === "book";
   return (
     <>
@@ -276,7 +308,7 @@ function BookPart({ plan, actions }: { plan: EveningPlan; actions: PlanActions }
             variant="secondary"
             size="sm"
             icon={<RefreshCw className={busy ? styles.spin : undefined} />}
-            disabled={actions.kind === "page" && !!actions.busy}
+            aria-disabled={waiting}
             onClick={() => {
               if (actions.kind === "page") actions.swap("book");
               else actions.send(ANOTHER_BOOK);
@@ -304,6 +336,7 @@ function DrinkPart({
   if (!part) return <Missing reason={missingReason(plan, "drink")} />;
   const drink = part.cocktail;
   const active = actions.kind === "page" || actions.active;
+  const waiting = actions.kind === "page" && actions.waiting;
   const busy = actions.kind === "page" && actions.busy === "drink";
   const free = isAlcoholFree(drink);
   return (
@@ -336,7 +369,7 @@ function DrinkPart({
             variant="secondary"
             size="sm"
             icon={<RefreshCw className={busy ? styles.spin : undefined} />}
-            disabled={actions.kind === "page" && !!actions.busy}
+            aria-disabled={waiting}
             onClick={() => {
               if (actions.kind === "page") actions.swap("drink");
               else actions.send(ANOTHER_DRINK);
@@ -348,7 +381,7 @@ function DrinkPart({
             variant="secondary"
             size="sm"
             icon={<Leaf />}
-            disabled={free || (actions.kind === "page" && !!actions.busy)}
+            aria-disabled={free || waiting}
             title="An alcohol-free drink paired with the same book"
             onClick={() => {
               if (actions.kind === "page") actions.swap("drink", undefined, "alcohol_free");
@@ -384,6 +417,7 @@ export function EveningPlanView({
   const note = !said.toLowerCase().includes("responsibl");
   const chat = actions.kind === "chat";
   const active = actions.kind === "page" || actions.active;
+  const waiting = actions.kind === "page" && actions.waiting;
   // No fashion catalog on this server: the plan never has an outfit, so no empty card.
   const fashion = useServed().get("fashion")?.enabled ?? false;
   const showOutfit = plan.outfit != null || fashion;
@@ -405,7 +439,6 @@ export function EveningPlanView({
       </motion.div>
       {showWhy ? (
         <motion.div className={styles.why} variants={partVariants}>
-          <Sparkles size={18} aria-hidden="true" className={styles.whyIcon} />
           <p>
             <strong>Why it works</strong> · {plan.why}
           </p>
@@ -435,6 +468,7 @@ export function EveningPlanView({
             variant="primary"
             size="lg"
             icon={<Heart />}
+            aria-disabled={waiting}
             title={
               chat
                 ? "Curio proposes saving every part; you approve or untick parts."

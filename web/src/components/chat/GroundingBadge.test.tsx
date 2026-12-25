@@ -36,8 +36,8 @@ describe("GroundingBadge", () => {
     const badge = screen.getByTestId("grounding-badge");
     expect(badge).toHaveTextContent(/^5 facts from the catalog · 1 more checked against it$/);
     expect(badge.querySelector("[title]")?.getAttribute("title")).toBe(
-      "Rendered by the server from the catalog: 2 prices, 2 names and 1 total. " +
-        "Typed by the model and checked: 1 price",
+      "Filled in from the catalog, not written by the model: 2 prices, 2 names and 1 total. " +
+        "Written by the model, then checked: 1 price",
     );
   });
 
@@ -51,7 +51,7 @@ describe("GroundingBadge", () => {
     const badge = screen.getByTestId("grounding-badge");
     expect(badge).toHaveTextContent(/^4 facts from the recipes$/);
     expect(badge.querySelector("[title]")?.getAttribute("title")).toBe(
-      "Rendered by the server from the recipes: 1 name, 2 amounts and 1 alcohol label",
+      "Filled in from the recipes, not written by the model: 1 name, 2 amounts and 1 alcohol label",
     );
   });
 
@@ -119,7 +119,7 @@ describe("GroundingBadge", () => {
     const badge = screen.getByTestId("grounding-badge");
     expect(badge).toHaveTextContent("Unverified answer replaced with catalog facts");
     expect(badge.querySelector("[title]")?.getAttribute("title")).toBe(
-      "1 claim did not match the tools' results; checked 1 price; shown from the catalog: " +
+      "1 claim did not match what Curio found; checked 1 price; shown from the catalog: " +
         "2 prices, 2 names and 2 colours",
     );
   });
@@ -139,7 +139,7 @@ describe("GroundingBadge", () => {
     const badge = screen.getByTestId("grounding-badge");
     expect(badge).toHaveTextContent("Unverified answer replaced with recipe facts");
     expect(badge.querySelector("[title]")?.getAttribute("title")).toBe(
-      "1 claim did not match the tools' results; checked 1 name and 1 alcohol label",
+      "1 claim did not match what Curio found; checked 1 name and 1 alcohol label",
     );
   });
 });

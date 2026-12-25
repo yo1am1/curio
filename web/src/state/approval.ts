@@ -139,6 +139,23 @@ export function editedArgs(
   return Object.keys(edits).length ? edits : null;
 }
 
+/** What an approval with these `edited_args` left out, by name. */
+export function leftOut(action: PendingAction, edits: Record<string, unknown> | null): string[] {
+  if (!edits) return [];
+  return approvalOptions(action)
+    .filter(({ field, value }) => {
+      if (!(field in edits)) return false;
+      const kept = edits[field];
+      return !(Array.isArray(kept) && kept.includes(value));
+    })
+    .map(({ item, label }) => {
+      if (item?.kind === "product") return productName(item.product);
+      if (item?.kind === "cocktail") return item.cocktail.name;
+      if (item?.kind === "book") return item.book.title;
+      return label;
+    });
+}
+
 /** Whether anything is left to approve once `unticked` values are dropped. */
 export function keepsSomething(options: ApprovalOption[], unticked: ReadonlySet<string>): boolean {
   return options.length === 0 || options.some((option) => !unticked.has(option.key));

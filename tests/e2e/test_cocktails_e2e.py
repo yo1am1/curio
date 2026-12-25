@@ -32,7 +32,7 @@ def test_cocktail_chat_end_to_end(web):
     web.page.get_by_role("navigation", name="Cocktails pages").get_by_role(
         "link", name="Ask Curio"
     ).click()
-    expect(web.page.get_by_role("heading", name="Mix something new tonight.")).to_be_visible()
+    expect(web.page.get_by_role("heading", name="Ask Curio about cocktails")).to_be_visible()
     web.send("What can I make with gin, tonic and lime?")
     turn = web.last_turn()
     expect(
@@ -51,7 +51,7 @@ def test_cocktail_chat_end_to_end(web):
     web.send("Remember I don't drink alcohol")
     approve(web)
     expect(
-        panel.get_by_role("list", name="Remembered for this session").get_by_role("button")
+        panel.get_by_role("list", name="Remembered in this browser").get_by_role("button")
     ).not_to_have_count(0)
     web.send("Something fruity")
     drinks = web.last_turn().get_by_test_id("cocktail-card")
@@ -66,7 +66,7 @@ def test_cocktail_chat_end_to_end(web):
     web.page.get_by_role("navigation", name="Fashion pages").get_by_role(
         "link", name="Ask Curio"
     ).click()
-    expect(web.page.get_by_role("heading", name="Find your next favorite.")).to_be_visible()
+    expect(web.page.get_by_role("heading", name="Ask Curio about fashion")).to_be_visible()
     expect(web.turns()).to_have_count(0)
     shortlist = web.page.get_by_test_id("session-panel").get_by_role(
         "heading", name=re.compile(r"Shortlist · 0")

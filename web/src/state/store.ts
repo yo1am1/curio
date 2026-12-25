@@ -4,21 +4,27 @@ import { useSyncExternalStore } from "react";
 export interface Store<T> {
   get: () => T;
   set: (next: T | ((current: T) => T)) => void;
+  /** Take a state that storage already holds (another tab wrote it): it is not written back. */
+  load: (next: T) => void;
   subscribe: (listener: () => void) => () => void;
 }
 
 export function createStore<T>(initial: T, persist?: (state: T) => void): Store<T> {
   let state = initial;
   const listeners = new Set<() => void>();
+  const change = (value: T) => {
+    state = value;
+    for (const listener of listeners) listener();
+  };
   return {
     get: () => state,
     set: (next) => {
       const value = typeof next === "function" ? (next as (current: T) => T)(state) : next;
       if (Object.is(value, state)) return;
-      state = value;
-      persist?.(state);
-      for (const listener of listeners) listener();
+      persist?.(value);
+      change(value);
     },
+    load: change,
     subscribe: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);

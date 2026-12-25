@@ -73,13 +73,14 @@ export function ChatPage({ domain }: { domain: Domain }) {
   const decisionError = proposal !== null ? chat.entries[proposal]?.decisionError : undefined;
   const decisionStale = proposal !== null && !!chat.entries[proposal]?.decisionStale;
 
-  // A hand-off ("Ask Curio about it" in a dialog) arrives as router state: send it once.
+  // A hand-off ("Ask Curio about it" in a dialog) arrives as router state: send it once, after
+  // the answer that is still running, if any.
   const handoff = (location.state as { ask?: string } | null)?.ask;
   useEffect(() => {
-    if (!handoff || !chatEnabled) return;
+    if (!handoff || !chatEnabled || busy) return;
     void navigate(location.pathname, { replace: true, state: null });
     actions.send(handoff);
-  }, [handoff, chatEnabled, actions, navigate, location.pathname]);
+  }, [handoff, chatEnabled, busy, actions, navigate, location.pathname]);
 
   // Bring the newest turn (or the live trace) into view.
   const turns = chat.entries.length + (chat.running ? 1 : 0);
@@ -116,7 +117,7 @@ export function ChatPage({ domain }: { domain: Domain }) {
               <div>
                 <p>{copy.unavailable}</p>
                 {health.data?.llm_configured === false ? (
-                  <p className={styles.fine}>To enable chat, {LLM_HINT}</p>
+                  <p className={styles.fine}>Chat needs a language model. To add one, {LLM_HINT}</p>
                 ) : null}
               </div>
             </div>
@@ -197,7 +198,12 @@ export function ChatPage({ domain }: { domain: Domain }) {
                       })()
                     : null}
                 </AnimatePresence>
-                <Composer placeholder={copy.placeholder} busy={busy} onSend={actions.send} />
+                <Composer
+                  domain={domain}
+                  placeholder={copy.placeholder}
+                  busy={busy}
+                  onSend={actions.send}
+                />
               </div>
             </>
           )}
