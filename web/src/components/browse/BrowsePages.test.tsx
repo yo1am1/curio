@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createAppStores } from "../../state/stores";
-import { cocktail, product } from "../../test/fixtures";
+import { book, cocktail, product } from "../../test/fixtures";
 import { renderApp } from "../../test/render";
 import { BookSearchPage } from "../books/BookSearchPage";
 import { CocktailSearchPage } from "../cocktails/CocktailSearchPage";
@@ -135,7 +135,9 @@ describe("Empty searches", () => {
     }));
     renderApp(<CocktailSearchPage />, stores);
     await userEvent.click(screen.getByRole("button", { name: "Margarita" }));
-    expect(await screen.findByText(/because Curio remembers that/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/^No alcohol-free drink matches\. Curio remembers these tastes/),
+    ).toBeInTheDocument();
   });
 
   it("says the catalog is searched in English when it cannot read the text", async () => {
@@ -147,6 +149,68 @@ describe("Empty searches", () => {
     renderApp(<BookSearchPage />);
     await search("百年の孤独");
     expect(await screen.findByText(/searched in English/)).toBeInTheDocument();
+  });
+});
+
+describe("Text the search cannot read", () => {
+  it("shows the English-only message instead of results, whatever the filters", async () => {
+    const calls = api({
+      "/cocktails/search": hits(12),
+      "/books/search": [{ book: book(1), score: 1, reasons: [] }],
+      "/books/genres": ["Fantasy"],
+    });
+    const { unmount } = renderApp(<CocktailSearchPage />);
+    await userEvent.click(screen.getByRole("radio", { name: "Alcohol-free" }));
+    expect(await screen.findByText("Drink 1")).toBeInTheDocument();
+    await search("мохито");
+    expect(await screen.findByText(/searched in English/)).toBeInTheDocument();
+    expect(screen.queryByText("Drink 1")).toBeNull();
+    expect(announced()).toBe("No drinks found.");
+    await search("007");
+    expect(await screen.findByText("Drink 1")).toBeInTheDocument();
+    unmount();
+    renderApp(<BookSearchPage />);
+    await search("百年の孤独");
+    await userEvent.type(screen.getByRole("combobox", { name: "Genres" }), "fan{Enter}{Escape}");
+    expect(await screen.findByText(/searched in English/)).toBeInTheDocument();
+    expect(calls.some((c) => c.url === "/books/search")).toBe(false);
+    // Blank text with a filter is a browse.
+    await userEvent.clear(screen.getByLabelText("Describe a book"));
+    await userEvent.type(screen.getByLabelText("Describe a book"), "  {Enter}");
+    expect(await screen.findByText("Book 1")).toBeInTheDocument();
+  });
+});
+
+describe("Remembered avoided ingredients", () => {
+  const avoiding = (...names: string[]) => {
+    const stores = createAppStores(localStorage, sessionStorage);
+    stores.session.set((s) => ({
+      ...s,
+      cocktailPreferences: { ...s.cocktailPreferences, avoided_ingredients: names },
+    }));
+    return stores;
+  };
+
+  it("are the reason given when nothing matches", async () => {
+    api({ "/cocktails/search": [] });
+    renderApp(<CocktailSearchPage />, avoiding("rum"));
+    await search("rum");
+    expect(
+      await screen.findByText("No drink without rum matches. Curio remembers that you avoid rum."),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ["Ingredients you have", <PantryPage key="pantry" />],
+    ["Must include", <CocktailSearchPage key="search" />],
+  ])("are not listed once picked under %s", async (label, page) => {
+    api({ "/cocktails/ingredients": ["Gin", "Lime Juice"], "/cocktails/categories": [] });
+    renderApp(page, avoiding("lime juice", "egg white"));
+    expect(screen.getByTestId("tastes-note")).toHaveTextContent("no lime juice, egg white.");
+    await userEvent.type(screen.getByRole("combobox", { name: label }), "lime{Enter}{Escape}");
+    await waitFor(() => {
+      expect(screen.getByTestId("tastes-note")).toHaveTextContent("apply: no egg white.");
+    });
   });
 });
 

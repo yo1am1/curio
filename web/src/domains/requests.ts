@@ -2,7 +2,8 @@
  * The browse pages' filters as API request bodies.
  * Each returns null while there is nothing to search yet. Remembered tastes apply: reading
  * tastes boost liked genres and filter avoided genres and authors; remembered
- * cocktail tastes filter avoided ingredients (an ingredient the visitor picks wins) and default the alcohol filter to alcohol-free.
+ * cocktail tastes filter avoided ingredients (an ingredient the visitor picks wins) and default the
+ * alcohol filter to alcohol-free.
  */
 import type {
   AlcoholFilter,
@@ -40,7 +41,7 @@ export function alcoholFor(alcohol: AlcoholFilter, tastes: CocktailMemory): Alco
 }
 
 /** Remembered avoided ingredients to filter out, without the ones the visitor picked. */
-function avoidedIngredients(picked: string[], tastes: CocktailMemory): string[] {
+export function avoidedIngredients(picked: string[], tastes: CocktailMemory): string[] {
   return tastes.avoided_ingredients
     .filter((name) => !picked.some((wanted) => wanted.toLowerCase() === name.toLowerCase()))
     .slice(0, LIMITS.ingredients);

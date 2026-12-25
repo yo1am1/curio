@@ -258,6 +258,77 @@ describe("ChatPage", () => {
     expect(screen.getByLabelText("Message Curio")).toHaveValue("and a belt");
   });
 
+  it("says a message was interrupted when leaving the page cancelled it", async () => {
+    let fail: (error: Error) => void = () => undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) =>
+        url === "/chat/stream"
+          ? new Promise<Response>((_, reject) => (fail = reject))
+          : Promise.resolve(Response.json(url === "/domains" ? DOMAINS : [])),
+      ),
+    );
+    const { stores } = renderApp(<ChatPage domain="fashion" />);
+    await userEvent.type(await screen.findByLabelText("Message Curio"), "Black trousers{Enter}");
+    // The browser's order on a reload: the page goes, then its request fails.
+    window.dispatchEvent(new Event("pagehide"));
+    act(() => {
+      fail(new TypeError("Failed to fetch"));
+    });
+    await waitFor(() => {
+      expect(stores.chats.get().fashion.failed).toEqual({
+        message: "Black trousers",
+        error: "This was interrupted before Curio answered.",
+      });
+    });
+  });
+
+  it("offers New conversation during the first answer and after it failed", async () => {
+    const { answers } = serveLater();
+    const { stores } = renderApp(<ChatPage domain="fashion" />);
+    const box = await screen.findByLabelText("Message Curio");
+    expect(screen.queryByRole("button", { name: "New conversation" })).toBeNull();
+    await userEvent.type(box, "First{Enter}");
+    await userEvent.click(screen.getByRole("button", { name: "New conversation" }));
+    expect(stores.chats.get().fashion.running).toBeNull();
+    await userEvent.type(box, "Second{Enter}");
+    await act(async () => {
+      answers[1]?.(new Response("{}", { status: 500 }));
+      await Promise.resolve();
+    });
+    await screen.findByRole("button", { name: "Send again" });
+    await userEvent.click(screen.getByRole("button", { name: "New conversation" }));
+    expect(stores.chats.get().fashion.failed).toBeNull();
+  });
+
+  it("shows a waiting hand-off, and never sends it over a failed message", async () => {
+    const { bodies, answers, answer } = serveLater();
+    const stores = createAppStores(localStorage, sessionStorage);
+    const { unmount } = renderApp(<ChatPage domain="fashion" />, stores);
+    await userEvent.type(await screen.findByLabelText("Message Curio"), "First{Enter}");
+    unmount();
+    renderApp(<ChatPage domain="fashion" />, stores, [
+      { pathname: "/ask/fashion", state: { ask: "Tell me about Piece 1" } },
+    ]);
+    expect(
+      await screen.findByText("Curio will answer “Tell me about Piece 1” next."),
+    ).toBeInTheDocument();
+    await act(async () => {
+      answers[0]?.(new Response("{}", { status: 500 }));
+      await Promise.resolve();
+    });
+    const again = await screen.findByRole("button", { name: "Send again" });
+    expect(screen.getByText(/^Send again or start a new conversation/)).toBeInTheDocument();
+    expect(bodies).toHaveLength(1);
+    await userEvent.click(again);
+    expect(bodies[1]).toMatchObject({ message: "First" });
+    await answer(1, "The first answer.");
+    await waitFor(() => {
+      expect(bodies[2]).toMatchObject({ message: "Tell me about Piece 1" });
+    });
+    expect(screen.queryByText(/will answer/)).toBeNull();
+  });
+
   it("says when a rating was not sent", async () => {
     const { answer } = serveLater();
     renderApp(<ChatPage domain="fashion" />);

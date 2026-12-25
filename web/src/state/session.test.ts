@@ -245,6 +245,41 @@ describe("session state", () => {
     stop();
   });
 
+  it("keeps the current outfit and evening per tab, also after a reload", () => {
+    const evening = (occasion: string) => ({
+      occasion,
+      theme: "romantic" as const,
+      alcohol_free: false,
+    });
+    const outfit = { occasion: "office", pieces: [] };
+    createAppStores(localStorage, sessionStorage).session.set((s) => ({
+      ...s,
+      outfit,
+      evening: evening("date night"),
+    }));
+    // Another tab, with a tab storage of its own, plans something else.
+    const kept = new Map<string, string>();
+    const otherTab = {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => kept.set(key, value),
+    } as unknown as Storage;
+    const other = createAppStores(localStorage, otherTab);
+    expect(other.session.get().evening).toBeNull();
+    other.session.set((s) => ({ ...s, evening: evening("book club"), readingList: [book(5)] }));
+    const reloaded = createAppStores(localStorage, sessionStorage).session.get();
+    expect(reloaded.evening?.occasion).toBe("date night");
+    expect(reloaded.outfit).toEqual(outfit);
+    expect(reloaded.readingList).toHaveLength(1);
+  });
+
+  it("takes over an outfit and evening saved for every tab, once", () => {
+    saveSession(localStorage, filled());
+    const first = createAppStores(localStorage, sessionStorage).session.get();
+    expect(first).toEqual(filled());
+    expect(createAppStores(localStorage, sessionStorage).session.get()).toEqual(filled());
+    expect(loadSession(localStorage)).toEqual({ ...filled(), outfit: null, evening: null });
+  });
+
   it("stores a failed or unfinished message, but not an unfinished decision", () => {
     const running = (decision: boolean) => {
       const chats = emptyChats();

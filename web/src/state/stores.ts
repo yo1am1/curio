@@ -2,7 +2,7 @@ import { createContext, useContext } from "react";
 
 import type { Domain, EveningPlan } from "../api/types";
 import { type ChatState, loadChatSession, loadChats, saveChats } from "./chat";
-import { loadSession, saveSession, SESSION_KEY, type Session } from "./session";
+import { loadSession, loadTabSession, saveTabSession, SESSION_KEY, type Session } from "./session";
 import {
   browserStorage,
   createStore,
@@ -38,8 +38,8 @@ export function createAppStores(
   tab: Storage | undefined = browserStorage("sessionStorage"),
 ): AppStores {
   return {
-    session: createStore(loadSession(local), (session) => {
-      saveSession(local, session);
+    session: createStore(loadTabSession(local, tab), (session) => {
+      saveTabSession(local, tab, session);
     }),
     chats: createStore(loadChats(tab), (chats) => {
       saveChats(tab, chats);
@@ -54,8 +54,8 @@ export function createAppStores(
 }
 
 /** Follow what other tabs save to the session, so two open tabs do not overwrite each other's
- * lists. The current outfit and evening stay this tab's own: they belong to its conversation
- * and its plan, which are kept per tab. Returns how to stop. */
+ * lists. The current outfit and evening stay this tab's own (`loadTabSession`). Returns how to
+ * stop. */
 export function followOtherTabs(
   { session }: AppStores,
   local: Storage | undefined = browserStorage("localStorage"),

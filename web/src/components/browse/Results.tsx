@@ -18,6 +18,7 @@ export function Results<T>({
   enabled,
   kind,
   idle,
+  problem,
   empty,
   caption,
   noun = "result",
@@ -39,6 +40,8 @@ export function Results<T>({
   enabled: boolean;
   kind: "product" | "cocktail" | "book";
   idle?: ReactNode;
+  /** Why these inputs cannot be searched, shown instead of results. */
+  problem?: string;
   empty: ReactNode;
   caption?: ReactNode;
   noun?: string;
@@ -56,12 +59,26 @@ export function Results<T>({
     : "";
   // Announces a settled search. It stays mounted, before and after there is a search: a live
   // region that arrives with its text is not read out.
-  const announced = !enabled || stale ? "" : items?.length === 0 ? `No ${noun}s found.` : count;
+  const announced = problem
+    ? `No ${noun}s found.`
+    : !enabled || stale
+      ? ""
+      : items?.length === 0
+        ? `No ${noun}s found.`
+        : count;
   const status = (
     <p className="visually-hidden" role="status">
       {announced}
     </p>
   );
+  if (problem) {
+    return (
+      <>
+        {status}
+        <StateMessage>{problem}</StateMessage>
+      </>
+    );
+  }
   if (!enabled) {
     return (
       <>

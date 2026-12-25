@@ -74,13 +74,14 @@ export function ChatPage({ domain }: { domain: Domain }) {
   const decisionStale = proposal !== null && !!chat.entries[proposal]?.decisionStale;
 
   // A hand-off ("Ask Curio about it" in a dialog) arrives as router state: send it once, after
-  // the answer that is still running, if any.
+  // the answer that is still running and never over a failed message, which can be sent again.
   const handoff = (location.state as { ask?: string } | null)?.ask;
+  const waiting = busy || chat.failed !== null;
   useEffect(() => {
-    if (!handoff || !chatEnabled || busy) return;
+    if (!handoff || !chatEnabled || waiting) return;
     void navigate(location.pathname, { replace: true, state: null });
     actions.send(handoff);
-  }, [handoff, chatEnabled, busy, actions, navigate, location.pathname]);
+  }, [handoff, chatEnabled, waiting, actions, navigate, location.pathname]);
 
   // Bring the newest turn (or the live trace) into view.
   const turns = chat.entries.length + (chat.running ? 1 : 0);
@@ -103,7 +104,7 @@ export function ChatPage({ domain }: { domain: Domain }) {
         documentTitle={`Ask Curio · ${DOMAINS[domain].label}`}
         intro={copy.intro}
         actions={
-          chat.entries.length ? (
+          chat.entries.length || busy || chat.failed ? (
             <Button variant="ghost" size="sm" icon={<SquarePen />} onClick={actions.reset}>
               New conversation
             </Button>
@@ -172,6 +173,13 @@ export function ChatPage({ domain }: { domain: Domain }) {
                       </Button>
                     </div>
                   </div>
+                ) : null}
+                {handoff && waiting ? (
+                  <p className={styles.fine}>
+                    {busy
+                      ? `Curio will answer “${handoff}” next.`
+                      : `Send again or start a new conversation, and Curio will answer “${handoff}” next.`}
+                  </p>
                 ) : null}
               </div>
               <div className={styles.dock}>

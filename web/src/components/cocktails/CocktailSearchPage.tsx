@@ -6,7 +6,7 @@ import {
   useCocktailSearch,
 } from "../../api/queries";
 import type { AlcoholFilter as Alcohol } from "../../api/types";
-import { LIMITS, TOP_K, cocktailSearchBody } from "../../domains/requests";
+import { LIMITS, TOP_K, avoidedIngredients, cocktailSearchBody } from "../../domains/requests";
 import { isStringList, isStringOrNull, usePageState } from "../../state/pageState";
 import { useSession } from "../../state/stores";
 import { Button } from "../../ui/Button";
@@ -22,7 +22,7 @@ import { PageHeader } from "../shell/PageHeader";
 import { AlcoholFilter } from "./AlcoholFilter";
 import styles from "./Cocktails.module.css";
 import { TastesNote } from "./TastesNote";
-import { REMEMBERED_ALCOHOL_FREE, isAlcohol, useCocktailIntro } from "./filters";
+import { emptyByTastes, isAlcohol, useCocktailIntro } from "./filters";
 
 const EXAMPLES = ["Margarita", "Something with rum and lime", "Creamy coffee"];
 /** Recipe search: a description, must-include ingredients, alcohol and category. */
@@ -40,17 +40,19 @@ export function CocktailSearchPage() {
     null,
     isStringOrNull,
   );
-  const body = cocktailSearchBody({ query, ingredients: required, alcohol, category }, tastes);
-  const results = useCocktailSearch(body);
   const text = query.trim();
+  const readable = isReadable(text);
+  const body = readable
+    ? cocktailSearchBody({ query, ingredients: required, alcohol, category }, tastes)
+    : null;
+  const results = useCocktailSearch(body);
+  const avoided = avoidedIngredients(required, tastes);
   const textOnly = !!text && !required.length && alcohol === "any" && !category;
-  const empty = !isReadable(text)
-    ? ENGLISH_ONLY
-    : tastes.alcohol_free && alcohol === "any"
-      ? REMEMBERED_ALCOHOL_FREE
-      : textOnly
-        ? `No drink matches “${text}”. Check the spelling or try an ingredient.`
-        : "No matching drinks. Try fewer filters or another description.";
+  const empty =
+    emptyByTastes(tastes.alcohol_free && alcohol === "any", avoided) ??
+    (textOnly
+      ? `No drink matches “${text}”. Check the spelling or try an ingredient.`
+      : "No matching drinks. Try fewer filters or another description.");
 
   return (
     <div className={browse.page}>
@@ -124,7 +126,7 @@ export function CocktailSearchPage() {
             )}
           </Field>
         </div>
-        <TastesNote tastes={tastes} />
+        <TastesNote alcoholFree={tastes.alcohol_free} avoided={avoided} />
         <Examples
           examples={EXAMPLES}
           current={query}
@@ -141,6 +143,7 @@ export function CocktailSearchPage() {
         kind="cocktail"
         noun="drink"
         idle="Describe a drink, pick an ingredient or a category, or try an example."
+        problem={readable ? undefined : ENGLISH_ONLY}
         limit={TOP_K.drinks}
         empty={empty}
       >

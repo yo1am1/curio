@@ -226,6 +226,12 @@ def test_browser_back_closes_the_dialog_before_leaving_the_page(web_phone):
     expect(page).to_have_url(re.compile(r"/ask/books$"))
     expect(dialog).to_be_hidden()
     expect(page.get_by_test_id("assistant-turn").last).to_be_visible(timeout=120_000)
+    # Asked from a card in that chat, it adds no second entry for the chat.
+    page.get_by_test_id("assistant-turn").last.get_by_test_id("book-card").first.get_by_role(
+        "button"
+    ).first.click()
+    dialog.get_by_role("button", name="Ask Curio about it").click()
+    expect(page.get_by_test_id("assistant-turn")).to_have_count(2, timeout=120_000)
     page.go_back()
     expect(page).to_have_url(re.compile(r"/reading$"))
     expect(dialog).to_be_hidden()

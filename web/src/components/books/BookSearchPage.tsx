@@ -38,15 +38,16 @@ export function BookSearchPage() {
   const [chosen, setChosen] = usePageState<string[]>("reading.genres", [], isStringList);
   const [mood, setMood] = usePageState<string | null>("reading.mood", null, isStringOrNull);
   const [pages, setPages] = usePageState<number | null>("reading.pages", null, isNumberOrNull);
-  const body = bookSearchBody({ query, genres: chosen, mood, maxPages: pages }, memory);
-  const results = useBookSearch(body);
   const text = query.trim();
+  const readable = isReadable(text);
+  const body = readable
+    ? bookSearchBody({ query, genres: chosen, mood, maxPages: pages }, memory)
+    : null;
+  const results = useBookSearch(body);
   const textOnly = !!text && !chosen.length && !mood && pages === null;
-  const empty = !isReadable(text)
-    ? ENGLISH_ONLY
-    : textOnly
-      ? `No book matches “${text}”. Check the spelling or try another description.`
-      : "No matching books. Try fewer filters or another description.";
+  const empty = textOnly
+    ? `No book matches “${text}”. Check the spelling or try another description.`
+    : "No matching books. Try fewer filters or another description.";
 
   return (
     <div className={browse.page}>
@@ -154,6 +155,7 @@ export function BookSearchPage() {
         kind="book"
         noun="book"
         idle="Describe a book, pick a genre or a mood, or try an example."
+        problem={readable ? undefined : ENGLISH_ONLY}
         limit={TOP_K.books}
         empty={empty}
       >

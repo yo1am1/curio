@@ -1,14 +1,14 @@
 import { Sparkles } from "lucide-react";
 
-import type { CocktailMemory } from "../../state/session";
 import browse from "../browse/Browse.module.css";
 
-/** Which remembered tastes the page applies, so a filtered result is never a surprise. */
-export function TastesNote({ tastes }: { tastes: CocktailMemory }) {
+/** Which remembered tastes the page applies, so a filtered result is never a surprise. `avoided`
+ * is what the request leaves out, without the ingredients the visitor picked. */
+export function TastesNote({ alcoholFree, avoided }: { alcoholFree: boolean; avoided: string[] }) {
   const parts: string[] = [];
-  if (tastes.alcohol_free) parts.push("alcohol-free unless you choose otherwise");
-  if (tastes.avoided_ingredients.length) {
-    parts.push(`no ${tastes.avoided_ingredients.join(", ")}`);
+  if (alcoholFree) parts.push("alcohol-free unless you choose otherwise");
+  if (avoided.length) {
+    parts.push(`no ${avoided.join(", ")}`);
   }
   if (!parts.length) return null;
   return (

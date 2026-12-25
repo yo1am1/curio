@@ -1,6 +1,6 @@
 import { usePantry, useCocktailIngredients } from "../../api/queries";
 import type { AlcoholFilter as Alcohol } from "../../api/types";
-import { LIMITS, TOP_K, pantryBody } from "../../domains/requests";
+import { LIMITS, TOP_K, avoidedIngredients, pantryBody } from "../../domains/requests";
 import { isStringList, oneOf, usePageState } from "../../state/pageState";
 import { useSession } from "../../state/stores";
 import { Combobox } from "../../ui/Combobox";
@@ -11,7 +11,7 @@ import browse from "../browse/Browse.module.css";
 import { Results } from "../browse/Results";
 import { PageHeader } from "../shell/PageHeader";
 import { AlcoholFilter } from "./AlcoholFilter";
-import { REMEMBERED_ALCOHOL_FREE, isAlcohol, useCocktailIntro } from "./filters";
+import { emptyByTastes, isAlcohol, useCocktailIntro } from "./filters";
 import styles from "./Cocktails.module.css";
 import { PantryCoverage } from "./PantryCoverage";
 import { TastesNote } from "./TastesNote";
@@ -29,6 +29,7 @@ export function PantryPage() {
   const [alcohol, setAlcohol] = usePageState<Alcohol>("pantry.alcohol", "any", isAlcohol);
   const body = pantryBody({ ingredients: pantry, alcohol, maxMissing: Number(missing) }, tastes);
   const matches = usePantry(body);
+  const avoided = avoidedIngredients(pantry, tastes);
 
   return (
     <div className={browse.page}>
@@ -73,7 +74,7 @@ export function PantryPage() {
           </div>
           <AlcoholFilter value={alcohol} onChange={setAlcohol} />
         </div>
-        <TastesNote tastes={tastes} />
+        <TastesNote alcoholFree={tastes.alcohol_free} avoided={avoided} />
       </section>
       <Results
         title="Drinks from your ingredients"
@@ -84,9 +85,8 @@ export function PantryPage() {
         idle="Add at least one ingredient to see what you can make."
         limit={TOP_K.pantry}
         empty={
-          tastes.alcohol_free && alcohol === "any"
-            ? REMEMBERED_ALCOHOL_FREE
-            : "No recipes match. Allow more missing ingredients or add what you have."
+          emptyByTastes(tastes.alcohol_free && alcohol === "any", avoided) ??
+          "No recipes match. Allow more missing ingredients or add what you have."
         }
       >
         {(items) => (

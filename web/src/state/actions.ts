@@ -12,6 +12,7 @@ import { useStores } from "./stores";
 import {
   type ChatEntry,
   type DomainChat,
+  INTERRUPTED,
   decisionPayload,
   emptyChat,
   entryId,
@@ -157,6 +158,12 @@ export function useChatActions(domain: Domain) {
       turns.get(domain)?.abort();
       const abort = new AbortController();
       turns.set(domain, abort);
+      // A reload cancels the request, and that failure still runs on the page being left.
+      let left = false;
+      const onLeave = () => {
+        left = true;
+      };
+      window.addEventListener("pagehide", onLeave);
       update((chat) => ({
         ...chat,
         failed: null,
@@ -178,12 +185,16 @@ export function useChatActions(domain: Domain) {
         await finish(reply, user, abort.signal, resolve);
         return true;
       } catch (error) {
+        // A message cut off by a reload is already stored as interrupted. The failure can come
+        // before this page's pagehide listener runs, so wait a task: a page that is gone has none.
+        if (resolve === undefined) await new Promise((next) => setTimeout(next, 0));
         if (abort.signal.aborted) return false;
         const message =
           error instanceof ApiError ? error.message : "The assistant failed. Please try again.";
         update((chat) => {
           if (resolve === undefined) {
-            return { ...chat, running: null, failed: { message: user.content, error: message } };
+            const reason = left ? INTERRUPTED : message;
+            return { ...chat, running: null, failed: { message: user.content, error: reason } };
           }
           // 409: the proposal was already answered (perhaps by this very decision, whose reply
           // was lost), so deciding again cannot work. A lost connection: it may have been.
@@ -204,6 +215,8 @@ export function useChatActions(domain: Domain) {
           };
         });
         return false;
+      } finally {
+        window.removeEventListener("pagehide", onLeave);
       }
     },
     [domain, finish, turns, update],

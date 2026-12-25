@@ -1,5 +1,6 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { book, cocktail, product } from "../../test/fixtures";
@@ -96,6 +97,38 @@ describe("The details dialog and the browser's history", () => {
     await waitFor(() => {
       expect(window.history.state).toBeNull();
     });
+  });
+});
+
+describe("Ask Curio about it", () => {
+  const DOMAINS = [
+    { id: "books", label: "Books", enabled: true, chat_enabled: true, item_count: 1 },
+  ];
+  function Asked() {
+    const location = useLocation();
+    return <output>{`${location.pathname} ${JSON.stringify(location.state)}`}</output>;
+  }
+
+  it.each([
+    ["/ask/books", "goes back to", 1],
+    ["/reading", "opens", 0],
+  ])("from %s %s the chat, without a second entry", async (path, _verb, backs) => {
+    api({ ...BOOKS, "/domains": DOMAINS });
+    renderApp(
+      <>
+        <BookCard book={book(1)} />
+        <Asked />
+      </>,
+      undefined,
+      [path],
+    );
+    const dialog = await openBook();
+    const back = vi.spyOn(window.history, "back");
+    await userEvent.click(await within(dialog).findByRole("button", { name: /^Ask Curio/ }));
+    expect(await screen.findByText(/^\/ask\/books \{"ask":".*Book 1/)).toBeInTheDocument();
+    await gone();
+    expect(back).toHaveBeenCalledTimes(backs);
+    back.mockRestore();
   });
 });
 

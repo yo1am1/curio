@@ -76,7 +76,7 @@ export function DetailsProvider({ children }: { children: ReactNode }) {
   const leave = useCallback(() => {
     show([]);
   }, [show]);
-  const api = useMemo(() => ({ open, leave }), [open, leave]);
+  const api = useMemo(() => ({ open, leave, close }), [open, leave, close]);
   const target = stack[stack.length - 1];
   const key = target
     ? `${target.kind}-${target.kind === "compare" ? target.domain : target.id}-${stack.length}`

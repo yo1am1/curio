@@ -13,11 +13,14 @@ export interface DetailsApi {
   /** Drop the dialog because the caller is navigating. It must replace the current history
    * entry, which is the dialog's. */
   leave: () => void;
+  /** Close the dialog by going back to the history entry it was opened from. */
+  close: () => void;
 }
 
 export const DetailsContext = createContext<DetailsApi>({
   open: () => undefined,
   leave: () => undefined,
+  close: () => undefined,
 });
 
 export function useDetails(): DetailsApi {

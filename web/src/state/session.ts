@@ -2,7 +2,8 @@
  * The client-held session: the shortlist, reading list, saved drinks, remembered preferences
  * and tastes, the current outfit and evening, the approval policy and the linked shopper.
  * The server is stateless: every chat request carries this state back as its `TurnContext`
- * (`buildContext`). It is kept in localStorage.
+ * (`buildContext`). The lists, memory and settings are kept in localStorage, shared by every tab;
+ * the current outfit and evening are kept per tab (`loadTabSession`).
  */
 import type {
   AssistantReply,
@@ -128,6 +129,32 @@ export function restoreSession(raw: unknown): Session {
 
 export function loadSession(storage: Storage | undefined): Session {
   return restoreSession(readStorage(storage, SESSION_KEY));
+}
+
+/** The current outfit and evening belong to this tab's conversation and plan, so they are kept
+ * in tab storage, apart from what every tab shares. */
+const CURRENT_KEY = "curio.current.v1";
+
+export function loadTabSession(local: Storage | undefined, tab: Storage | undefined): Session {
+  const shared = loadSession(local);
+  const stored = readStorage(tab, CURRENT_KEY);
+  if (isObject(stored)) {
+    const { outfit, evening } = restoreSession(stored);
+    return { ...shared, outfit, evening };
+  }
+  // Sessions saved before this split hold both in localStorage: the first tab takes them over.
+  if (shared.outfit || shared.evening) saveTabSession(local, tab, shared);
+  return shared;
+}
+
+export function saveTabSession(
+  local: Storage | undefined,
+  tab: Storage | undefined,
+  session: Session,
+): void {
+  const { outfit, evening } = session;
+  writeStorage(tab, CURRENT_KEY, { outfit, evening });
+  saveSession(local, { ...session, outfit: null, evening: null });
 }
 
 export function saveSession(storage: Storage | undefined, session: Session): void {
