@@ -39,7 +39,6 @@ OUTPUT_COLUMNS = (*COLUMNS, *OPTIONAL_COLUMNS)
 NEIGHBOUR_COLUMNS = ("book_id", "neighbour_id", "score", "co_readers")
 # Open Library's cover by ISBN; "default=false" makes a missing cover a 404, not a blank image.
 OPEN_LIBRARY_COVER = "https://covers.openlibrary.org/b/isbn/{}-M.jpg?default=false"
-OPEN_LIBRARY_BOOK = "https://openlibrary.org/isbn/{}"
 _ISBN13 = re.compile(r"97[89]\d{10}")
 
 _WHITESPACE = re.compile(r"\s+")

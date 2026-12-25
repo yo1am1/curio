@@ -29,6 +29,8 @@ Search (`search`):
 - Results are diverse: at most `MAX_PER_AUTHOR` books per author and one book per series,
   the earliest in reading order the search found, unless the query names that series or
   author ("harry potter", "by Brandon Sanderson").
+- A query that is a whole title ("The Da Vinci Code") puts that book first, whatever its words
+  mean as filters, unless the caller's own filters leave it out.
 - An empty query with filters is a browse: books ranked by how strongly they carry the mood
   and by the quality prior.
 
@@ -249,6 +251,8 @@ class BookRecommender:
 
     def search(self, query: BookQuery) -> list[BookHit]:
         text = query.query.strip()
+        title_row = self._named_row(query)
+        asked = query
         seed = self._seed(text)
         if seed is not None:
             text = f"{text[: seed.start]} {text[seed.end :]}"
@@ -276,8 +280,11 @@ class BookRecommender:
         if query.max_pages is None and any(w in SHORT_WORDS for w in words):
             query = query.model_copy(update={"max_pages": SHORT_PAGES})
         words = [w for w in words if w not in SHORT_WORDS]
+        asks = title_row is not None or seed or topics or words or _narrowed(query)
+        if not asks and _unreadable(asked.query):
+            return []
         mood = self._mood(query.mood)
-        blocked = self._blocked(query, seed, named)
+        blocked = self._blocked(query, seed)
         candidates = [
             row
             for row in range(len(self._books))
@@ -297,10 +304,14 @@ class BookRecommender:
                 for row, score in scores.items()
             }
         ranked = sorted(scores, key=lambda row: (-round(scores[row], 9), row))
-        ranked = self._diverse(ranked, query.top_k, query.author, named)
+        if title_row is not None:
+            ranked = [title_row, *(row for row in ranked if row != title_row)]
+            # Never below the books it is listed before.
+            scores[title_row] = max([self._title_score(title_row), *scores.values()])
+        ranked = self._diverse(ranked, query.top_k, query.author, named, title_row)
         matched = {w for c in concepts for w in c}
         titled = self._title_ok(np.asarray(ranked, dtype=np.int64), concepts, named)
-        return [
+        hits = [
             BookHit(
                 book=self._books[row],
                 score=round(scores[row], 6),
@@ -308,6 +319,13 @@ class BookRecommender:
             )
             for row, title in zip(ranked, titled, strict=True)
         ]
+        if title_row is not None:
+            # The title is why it is here: words of it read as filters are not reasons.
+            title_words = self._title_terms[title_row] or set(terms(self._books[title_row].title))
+            hits[0].reasons = self._search_reasons(
+                title_row, asked, self._mood(asked.mood), set(title_words), None, boost, True
+            )
+        return hits
 
     def similar(
         self,
@@ -444,6 +462,24 @@ class BookRecommender:
 
     # --- Search internals ----------------------------------------------------------------
 
+    def _named_row(self, query: BookQuery) -> int | None:
+        """The book whose title is the whole query, when the caller's own filters allow it. A
+        query that is only a genre or a mood ("mystery") asks for that, not for a title."""
+        text = query.query.strip()
+        folded = text.casefold()
+        if _GENRE_PHRASE.fullmatch(folded) or _MOOD_PHRASE.fullmatch(folded):
+            return None
+        book = self.resolve_title(text)
+        if book is None:
+            return None
+        row = self._row[book.book_id]
+        hidden = self._hidden(row, self._blocked(query, None), self._title_phrases[row])
+        return row if not hidden and self._allowed(row, query, self._mood(query.mood)) else None
+
+    def _title_score(self, row: int) -> float:
+        """The score of a full match: relevance 1 and the book's quality prior."""
+        return RELEVANCE_SHARE + (1 - RELEVANCE_SHARE) * float(self._quality[row])
+
     def _seed(self, text: str) -> _Seed | None:
         match = _SEED.search(text.casefold())
         if match is None:
@@ -513,7 +549,7 @@ class BookRecommender:
             return self._mood_strength(row, mood[1]) > 0
         return True
 
-    def _blocked(self, query: BookQuery, seed: _Seed | None, named: str) -> frozenset[str]:
+    def _blocked(self, query: BookQuery, seed: _Seed | None) -> frozenset[str]:
         """The excluded shelves this search keeps out: the query's `exclude_tags`, minus the
         groups its words ask for ("steamy"), the shelves of the book a "like <title>" names,
         and all of them when it names an author ("by E L James" asks for that author)."""
@@ -776,11 +812,18 @@ class BookRecommender:
         shared = [t for t in peer.tags if t in self._tag_sets[row]]
         return [f"Both shelved as {_join(shared)}"] if shared else []
 
-    def _diverse(self, ranked: list[int], top_k: int, author: str | None, named: str) -> list[int]:
+    def _diverse(
+        self,
+        ranked: list[int],
+        top_k: int,
+        author: str | None,
+        named: str,
+        title_row: int | None = None,
+    ) -> list[int]:
         """The first `top_k` of `ranked` with at most MAX_PER_AUTHOR books per author and one
         book per series, the earliest in reading order the search found. Books of a series
         or an author the query names ("harry potter", "rothfuss", "by Stephen King") are
-        exempt from both."""
+        exempt from both; so is `title_row`, the book whose title is the whole query."""
         padded = f" {named} "
         author_key = name_key(author) if author else None
 
@@ -811,7 +854,7 @@ class BookRecommender:
         for row in ranked:
             if len(kept) == top_k:
                 break
-            if exempt(row):
+            if row == title_row or exempt(row):
                 kept.append(row)
                 continue
             key = self._series_key(row)
@@ -853,6 +896,21 @@ class _ExcludeFilter:
             {name_key(g) for g in book.genres} & self._genres
             or {name_key(a) for a in book.authors} & self._authors
         )
+
+
+def _unreadable(text: str) -> bool:
+    """Whether text says something the index cannot read: words in another script ("Кобзар")
+    or bare punctuation. Blank text and stopwords alone are a browse."""
+    folded = unicodedata.normalize("NFKD", text).strip()
+    other_script = any(ch.isalpha() and not ch.isascii() for ch in folded)
+    return other_script or bool(folded and not tokens(folded))
+
+
+def _narrowed(query: BookQuery) -> bool:
+    """Whether a filter asks for something. Exclusions and boosts do not:
+    a client sends remembered ones with every search."""
+    asked = (query.genres, query.mood, query.author, query.min_rating, query.max_pages)
+    return any(asked)
 
 
 def _genre_phrases(text: str) -> tuple[str, list[str]]:
