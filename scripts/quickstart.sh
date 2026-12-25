@@ -33,6 +33,9 @@ export ENABLED_DOMAINS="${ENABLED_DOMAINS:-cocktails,books}"
 export DATA_DIR="${DATA_DIR:-data}"
 export WEB_DIST="web/dist"
 export ALLOWED_HOSTS="${ALLOWED_HOSTS:-localhost,127.0.0.1}"
+# The readiness check below asks 127.0.0.1, so the API must answer that name.
+[[ "$ALLOWED_HOSTS" == "*" || ",$ALLOWED_HOSTS," == *,127.0.0.1,* ]] ||
+  ALLOWED_HOSTS="$ALLOWED_HOSTS,127.0.0.1"
 if [[ "$HOST" != 0.0.0.0 && "$HOST" != 127.0.0.1 && "$HOST" != localhost ]]; then
     ALLOWED_HOSTS="${ALLOWED_HOSTS},${HOST}"  # the URL printed below names it
 fi

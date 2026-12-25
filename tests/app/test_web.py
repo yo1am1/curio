@@ -53,6 +53,13 @@ def test_page_navigations_get_index_html(client: TestClient) -> None:
         assert response.headers["cache-control"] == "no-cache"
 
 
+def test_the_root_serves_the_app_whatever_the_accept_header(client: TestClient) -> None:
+    for headers in ({}, {"accept": "*/*"}, {"accept": "application/json"}):
+        response = client.get("/", headers=headers)
+        assert response.status_code == 200 and response.text == INDEX
+        assert client.head("/", headers=headers).status_code == 200
+
+
 def test_assets_and_top_level_files_are_served(client: TestClient) -> None:
     script = client.get("/assets/index-abc123.js")
     assert script.status_code == 200

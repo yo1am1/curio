@@ -38,6 +38,7 @@ from curio.domains.cocktails.catalog import (
     ingredient_key,
     trusted_image_url,
 )
+from scripts.download import with_retries
 
 SOURCE_COMMIT = "92e05ae48b3f2af9f62ca5fdcd23b7b7c2f3fba6"
 DEFAULT_SOURCE = (
@@ -106,9 +107,9 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
 
 
 def read_source(source: str, timeout: float = 30.0, sha256: str | None = None) -> str:
-    """CSV text from a local path or an https URL (env proxies are respected), checked against
-    `sha256` when given."""
-    data = _read_bytes(source, timeout)
+    """CSV text from a local path or an https URL (env proxies are respected; a transient
+    failure is retried), checked against `sha256` when given."""
+    data = with_retries(lambda: _read_bytes(source, timeout))
     if sha256 is not None:
         actual = hashlib.sha256(data).hexdigest()
         if actual != sha256.strip().lower():

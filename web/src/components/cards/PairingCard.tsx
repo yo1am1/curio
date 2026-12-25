@@ -32,8 +32,8 @@ export function PairingCard({
       {result.pairings.length === 0 ? (
         <p className={styles.empty}>
           {free
-            ? "No alcohol-free recipe fits this profile yet. Try another book."
-            : "No recipe fits this profile yet. Try another book."}
+            ? "No alcohol-free recipe matches. Try different books."
+            : "No recipe matches. Try different books."}
         </p>
       ) : (
         <motion.ul
@@ -83,10 +83,11 @@ export function PairingCard({
                       variant="ghost"
                       size="sm"
                       icon={<Heart fill={isSaved ? "currentColor" : "none"} />}
-                      disabled={isSaved}
+                      className={isSaved ? styles.saved : undefined}
+                      aria-disabled={isSaved}
                       aria-label={isSaved ? `${cocktail.name} is saved` : `Save ${cocktail.name}`}
                       onClick={() => {
-                        saveCocktail(cocktail);
+                        if (!isSaved) saveCocktail(cocktail);
                       }}
                     >
                       {isSaved ? "Saved" : "Save"}

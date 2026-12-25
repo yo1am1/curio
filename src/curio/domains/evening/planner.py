@@ -52,14 +52,15 @@ from curio.domains.evening.themes import (
     ALCOHOL_FREE_WORDS,
     FALLBACK_BOOKS,
     KIDS_BOOKS,
-    SAFETY_WORDS,
     THEMES_BY_ID,
     BookSearch,
     Theme,
     ThemeMatch,
+    and_words,
     detect_theme,
     guard_in,
     mentions,
+    safety_words,
 )
 from curio.domains.fashion.currency import budget_in_text, currency_note, foreign_note
 from curio.domains.fashion.models import Product
@@ -112,8 +113,8 @@ BUDGET_NOTE = (
     "Planned without a budget: €{amount} is not one Curio can plan with (an outfit budget is "
     "over €0 and at most €{limit:,})."
 )
-# `themes.ALCOHOL_FREE_WORDS` ask for an alcohol-free evening and `themes.SAFETY_WORDS` make
-# one alcohol-free for safety (a pregnancy, a driver): explicit `alcohol_free=false`
+# `themes.ALCOHOL_FREE_WORDS` ask for an alcohol-free evening and `themes.safety_words` make
+# one alcohol-free for safety (a pregnancy, a driver, a teenager): explicit `alcohol_free=false`
 # overrides only the first. Kids make an evening alcohol-free for safety too, family
 # (`themes.GUARDS`) as asked.
 SAFETY_NOTE = "The drink stays alcohol-free: {reason}."
@@ -146,16 +147,21 @@ def budget_note(text: str) -> tuple[float | None, str | None]:
 
 def alcohol_free_in(text: str) -> tuple[str, str] | None:
     """Why `text` makes an evening alcohol-free: ("safety", "you mentioned pregnant") for a
-    pregnancy, a driver or kids, ("asked", ...) for alcohol-free words or a family occasion,
-    else None. Negated mentions ("alcohol-free is boring", "not sober-curious") do not count.
+    pregnancy, breastfeeding, recovery, a driver or anyone under 18, ("asked", ...) for
+    alcohol-free words or a family occasion, else None. Negated mentions ("alcohol-free is
+    boring", "not sober-curious") do not count.
     """
-    if said := mentions(SAFETY_WORDS, text):
-        return "safety", f"you mentioned {said[0].lower()}"
+    if said := safety_words(text):
+        return "safety", f"you mentioned {said[0]}"
     found = guard_in(text)
     if found is not None and found[0] == "kids":
         return "safety", f"you mentioned {found[1][0].lower()}"
     if said := mentions(ALCOHOL_FREE_WORDS, text):
-        return "asked", f"you asked for {said[0].lower()}"
+        word = said[0].lower()
+        # "I don't drink" and "off alcohol" name no drink to ask for.
+        plain = "drink" in word or word.endswith((" alcohol", " booze"))
+        plain = plain and word not in ("no alcohol", "without alcohol")
+        return "asked", f"you asked for {'alcohol-free' if plain else word}"
     if found is not None and found[0] == "family":
         return "asked", f"you mentioned {found[1][0].lower()}"
     return None
@@ -168,7 +174,7 @@ def wants_alcohol_free(text: str) -> bool:
 def resolve_alcohol_free(text: str, explicit: bool | None) -> tuple[bool, str | None]:
     """Whether the evening is alcohol-free, and a note when the text overrode an explicit
     false. The text's words decide unless `explicit` is given; an explicit false never
-    overrides a safety reason (pregnancy, driving, kids)."""
+    overrides a safety reason (pregnancy, breastfeeding, recovery, driving, minors)."""
     found = alcohol_free_in(text)
     if found is not None and found[0] == "safety":
         note = SAFETY_NOTE.format(reason=found[1]) if explicit is False else None
@@ -224,7 +230,9 @@ class EveningPlanner:
         budget_issue = budget_issue or foreign_note(request.occasion, budget)
         audience = request.audience or audience_of(request.occasion)
         alcohol_free, alcohol_note = resolve_alcohol_free(
-            f"{request.occasion} {request.mood or ''}", request.alcohol_free
+            # A clause break: "I'm 16" must not run into the mood after it.
+            f"{request.occasion}; {request.mood or ''}",
+            request.alcohol_free,
         )
         state = EveningState(
             occasion=request.occasion,
@@ -681,7 +689,7 @@ def _piece(product: Product) -> str:
 def _outfit_reason(theme: Theme, outfit: Outfit) -> str:
     queries = theme.queries_for(outfit.audience)
     looks = [query for slot, query in queries if any(s.slot == slot for s in outfit.slots)]
-    look = _and(looks[:4]) or "a look for the occasion"
+    look = and_words(looks[:4]) or "a look for the occasion"
     filled = len(outfit.products)
     noun = "piece" if filled == 1 else "pieces"
     budget = f" of a {_euro(outfit.budget)} budget" if outfit.budget is not None else ""
@@ -701,11 +709,11 @@ def _book_fit(book: Book, theme: Theme) -> str:
             shelves = [shelf_label(s) for s in mood.shelves]
             shelved = [tag for tag in book.tags if tag in shelves]
             if shelved:
-                return f"{search.mood.lower()}: shelved as {_and(shelved[:2])}"
+                return f"{search.mood.lower()}: shelved as {and_words(shelved[:2])}"
         words = [w for w in _WORD.findall(search.query.casefold()) if len(w) > 3]
         text = f"{book.title} {book.description}".casefold()
         if said := [w for w in words if re.search(rf"\b{re.escape(w)}\b", text)]:
-            return "mentions " + _and([f"“{w}”" for w in said[:2]])
+            return "mentions " + and_words([f"“{w}”" for w in said[:2]])
     genre = book.genres[0].lower() if book.genres else "well-loved"
     return f"a well-rated {genre} read"
 
@@ -726,7 +734,7 @@ def _drink_part(drink: _Drink, theme: Theme) -> DrinkPart:
     if drink.fit:
         reasons = [
             *reasons[:2],
-            f"Suits {theme.feeling}: {theme.drink_feeling} ({_and(drink.fit)})",
+            f"Suits {theme.feeling}: {theme.drink_feeling} ({and_words(drink.fit)})",
         ]
     return DrinkPart(
         cocktail=pairing.cocktail,
@@ -770,15 +778,8 @@ def _why(
     line = f"{occasion[:1].upper()}{occasion[1:]} → {theme.label.lower()}: " + " · ".join(parts)
     gaps = [m.part for m in missing]
     if gaps:
-        line += (" · " if parts else "") + "no " + _and(gaps) + " yet"
+        line += (" · " if parts else "") + "no " + and_words(gaps) + " yet"
     return line
-
-
-def _and(items: Sequence[str]) -> str:
-    items = list(items)
-    if len(items) <= 1:
-        return "".join(items)
-    return ", ".join(items[:-1]) + " and " + items[-1]
 
 
 def audience_of(text: str) -> EveningAudience | None:

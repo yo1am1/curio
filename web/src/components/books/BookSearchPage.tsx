@@ -1,16 +1,18 @@
 import { Search } from "lucide-react";
 
 import { useBookGenres, useBookMoods, useBookSearch } from "../../api/queries";
-import { LIMITS, bookSearchBody } from "../../domains/requests";
+import { LIMITS, TOP_K, bookSearchBody } from "../../domains/requests";
 import { isNumberOrNull, isStringList, isStringOrNull, usePageState } from "../../state/pageState";
 import { useSession } from "../../state/stores";
 import { Button } from "../../ui/Button";
 import { Combobox } from "../../ui/Combobox";
 import { Field, Select, TextInput } from "../../ui/Field";
+import { ErrorMessage } from "../../ui/StateMessage";
 import { BookCard, ItemGrid } from "../cards/ItemCards";
 import browse from "../browse/Browse.module.css";
 import { Examples } from "../browse/Examples";
 import { Results } from "../browse/Results";
+import { ENGLISH_ONLY, isReadable } from "../browse/empty";
 import { PageHeader } from "../shell/PageHeader";
 import styles from "./Books.module.css";
 import { ReadingListPairing } from "./ReadingListPairing";
@@ -36,8 +38,16 @@ export function BookSearchPage() {
   const [chosen, setChosen] = usePageState<string[]>("reading.genres", [], isStringList);
   const [mood, setMood] = usePageState<string | null>("reading.mood", null, isStringOrNull);
   const [pages, setPages] = usePageState<number | null>("reading.pages", null, isNumberOrNull);
-  const body = bookSearchBody({ query, genres: chosen, mood, maxPages: pages }, memory);
+  const text = query.trim();
+  const readable = isReadable(text);
+  const body = readable
+    ? bookSearchBody({ query, genres: chosen, mood, maxPages: pages }, memory)
+    : null;
   const results = useBookSearch(body);
+  const textOnly = !!text && !chosen.length && !mood && pages === null;
+  const empty = textOnly
+    ? `No book matches “${text}”. Check the spelling or try another description.`
+    : "No matching books. Try fewer filters or another description.";
 
   return (
     <div className={browse.page}>
@@ -75,6 +85,14 @@ export function BookSearchPage() {
             Find books
           </Button>
         </div>
+        {genres.error ? (
+          <ErrorMessage
+            error={genres.error}
+            retry={() => {
+              void genres.refetch();
+            }}
+          />
+        ) : null}
         <div className={styles.filters}>
           <Combobox
             label="Genres"
@@ -137,7 +155,9 @@ export function BookSearchPage() {
         kind="book"
         noun="book"
         idle="Describe a book, pick a genre or a mood, or try an example."
-        empty="No matching books. Try fewer filters or another description."
+        problem={readable ? undefined : ENGLISH_ONLY}
+        limit={TOP_K.books}
+        empty={empty}
       >
         {(hits) => (
           <ItemGrid label="Matching books" kind="book">

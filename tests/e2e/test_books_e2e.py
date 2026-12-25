@@ -193,7 +193,7 @@ def test_book_agent_end_to_end(web):
     web.page.get_by_role("navigation", name="Books pages").get_by_role(
         "link", name="Ask Curio"
     ).click()
-    expect(web.page.get_by_role("heading", name="Find your next great read.")).to_be_visible()
+    expect(web.page.get_by_role("heading", name="Ask Curio about books")).to_be_visible()
     web.send("Fantasy like The Name of the Wind")
     turn = web.last_turn()
     expect(turn.get_by_test_id("grounding-badge")).to_have_text(
@@ -218,7 +218,7 @@ def test_book_agent_end_to_end(web):
 
     web.send("Remember I never read horror")
     approve(web, contains=re.compile("No horror", re.I))
-    memory = panel.get_by_role("list", name="Remembered for this session")
+    memory = panel.get_by_role("list", name="Remembered in this browser")
     expect(memory.get_by_role("button", name=re.compile("No horror", re.I))).to_be_visible()
     web.send("Something dark")
     turn = web.last_turn()
@@ -236,7 +236,7 @@ def test_book_agent_end_to_end(web):
 
     # Cocktails keep their own conversation.
     web.open("/ask/cocktails")
-    expect(web.page.get_by_role("heading", name=re.compile("Mix something"))).to_be_visible()
+    expect(web.page.get_by_role("heading", name="Ask Curio about cocktails")).to_be_visible()
     expect(web.turns()).to_have_count(0)
 
 

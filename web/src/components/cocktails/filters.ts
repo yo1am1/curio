@@ -10,6 +10,20 @@ export const ALCOHOL_OPTIONS: readonly { value: Alcohol; label: string }[] = [
 
 export const isAlcohol = oneOf<Alcohol>(["any", "alcoholic", "non_alcoholic"]);
 
+/** Why nothing matched, when remembered tastes narrowed the search; null when none did. */
+export function emptyByTastes(alcoholFree: boolean, avoided: string[]): string | null {
+  const names = avoided.join(", ");
+  if (alcoholFree) {
+    return (
+      `No alcohol-free drink${names ? ` without ${names}` : ""} matches. Curio remembers these ` +
+      "tastes. Choose Alcoholic to search the other drinks."
+    );
+  }
+  return names
+    ? `No drink without ${names} matches. Curio remembers that you avoid ${names}.`
+    : null;
+}
+
 export function useCocktailIntro(): string {
   const count = useHealth().data?.cocktail_count;
   return count

@@ -2,7 +2,8 @@
  * The browse pages' filters as API request bodies.
  * Each returns null while there is nothing to search yet. Remembered tastes apply: reading
  * tastes boost liked genres and filter avoided genres and authors; remembered
- * cocktail tastes filter avoided ingredients and default the alcohol filter to alcohol-free.
+ * cocktail tastes filter avoided ingredients (an ingredient the visitor picks wins) and default the
+ * alcohol filter to alcohol-free.
  */
 import type {
   AlcoholFilter,
@@ -39,6 +40,13 @@ export function alcoholFor(alcohol: AlcoholFilter, tastes: CocktailMemory): Alco
   return alcohol === "any" && tastes.alcohol_free ? "non_alcoholic" : alcohol;
 }
 
+/** Remembered avoided ingredients to filter out, without the ones the visitor picked. */
+export function avoidedIngredients(picked: string[], tastes: CocktailMemory): string[] {
+  return tastes.avoided_ingredients
+    .filter((name) => !picked.some((wanted) => wanted.toLowerCase() === name.toLowerCase()))
+    .slice(0, LIMITS.ingredients);
+}
+
 export interface CocktailFilters {
   query: string;
   ingredients: string[];
@@ -53,15 +61,12 @@ export function cocktailSearchBody(
   const query = filters.query.trim();
   const { ingredients, alcohol, category } = filters;
   if (!query && !ingredients.length && alcohol === "any" && !category) return null;
-  const avoided = tastes.avoided_ingredients.filter(
-    (name) => !ingredients.some((wanted) => wanted.toLowerCase() === name.toLowerCase()),
-  );
   return {
     query: query.slice(0, 200),
     ingredients: ingredients.slice(0, LIMITS.ingredients),
     alcohol: alcoholFor(alcohol, tastes),
     category,
-    exclude_ingredients: avoided.slice(0, LIMITS.ingredients),
+    exclude_ingredients: avoidedIngredients(ingredients, tastes),
     top_k: TOP_K.drinks,
   };
 }
@@ -78,6 +83,7 @@ export function pantryBody(filters: PantryFilters, tastes: CocktailMemory): Pant
     ingredients: filters.ingredients.slice(0, LIMITS.pantry),
     alcohol: alcoholFor(filters.alcohol, tastes),
     max_missing: Math.max(0, Math.min(3, Math.round(filters.maxMissing))),
+    exclude_ingredients: avoidedIngredients(filters.ingredients, tastes),
     top_k: TOP_K.pantry,
   };
 }

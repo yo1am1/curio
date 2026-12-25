@@ -65,8 +65,8 @@ function describe(
           ? ` · ${grounding.checked} more checked against ${against.endsWith("s") ? "them" : "it"}`
           : ""),
       title:
-        `Rendered by the server from ${against}: ${fromCatalog}` +
-        (checked ? `. Typed by the model and checked: ${checked}` : ""),
+        `Filled in from ${against}, not written by the model: ${fromCatalog}` +
+        (checked ? `. Written by the model, then checked: ${checked}` : ""),
     };
   }
   if (status === "verified") return { label: `Checked ${checked} against ${against}` };
@@ -74,7 +74,7 @@ function describe(
   return {
     label: failedLabel,
     title:
-      `${issues} ${issues === 1 ? "claim" : "claims"} did not match the tools' results` +
+      `${issues} ${issues === 1 ? "claim" : "claims"} did not match what Curio found` +
       (checked ? `; checked ${checked}` : "") +
       (fromCatalog ? `; shown from ${against}: ${fromCatalog}` : ""),
   };

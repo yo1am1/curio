@@ -2,7 +2,8 @@
  * The client-held session: the shortlist, reading list, saved drinks, remembered preferences
  * and tastes, the current outfit and evening, the approval policy and the linked shopper.
  * The server is stateless: every chat request carries this state back as its `TurnContext`
- * (`buildContext`). It is kept in localStorage.
+ * (`buildContext`). The lists, memory and settings are kept in localStorage, shared by every tab;
+ * the current outfit and evening are kept per tab (`loadTabSession`).
  */
 import type {
   AssistantReply,
@@ -128,6 +129,32 @@ export function restoreSession(raw: unknown): Session {
 
 export function loadSession(storage: Storage | undefined): Session {
   return restoreSession(readStorage(storage, SESSION_KEY));
+}
+
+/** The current outfit and evening belong to this tab's conversation and plan, so they are kept
+ * in tab storage, apart from what every tab shares. */
+const CURRENT_KEY = "curio.current.v1";
+
+export function loadTabSession(local: Storage | undefined, tab: Storage | undefined): Session {
+  const shared = loadSession(local);
+  const stored = readStorage(tab, CURRENT_KEY);
+  if (isObject(stored)) {
+    const { outfit, evening } = restoreSession(stored);
+    return { ...shared, outfit, evening };
+  }
+  // Sessions saved before this split hold both in localStorage: the first tab takes them over.
+  if (shared.outfit || shared.evening) saveTabSession(local, tab, shared);
+  return shared;
+}
+
+export function saveTabSession(
+  local: Storage | undefined,
+  tab: Storage | undefined,
+  session: Session,
+): void {
+  const { outfit, evening } = session;
+  writeStorage(tab, CURRENT_KEY, { outfit, evening });
+  saveSession(local, { ...session, outfit: null, evening: null });
 }
 
 export function saveSession(storage: Storage | undefined, session: Session): void {
@@ -501,7 +528,7 @@ export interface Fetchers {
 
 type Reply = Pick<AssistantReply, "applied" | "products" | "cocktails" | "books">;
 
-/** The cards an effect names: from the reply, else fetched by ID (as effects.py does). */
+/** The cards an effect names: from the reply, else fetched by ID. */
 export async function effectItems(reply: Reply, fetchers: Fetchers): Promise<EffectItems> {
   const items: EffectItems = {
     products: new Map((reply.products ?? []).map((p) => [p.product_id, p])),
@@ -554,7 +581,7 @@ const saved = (n: number, noun: string) =>
 
 function memoryNotices(dropped: string[]): Notice[] {
   const notices: Notice[] = [
-    { message: "Curio will remember that for this session.", tone: "success" },
+    { message: "Curio will remember that in this browser until you remove it.", tone: "success" },
   ];
   if (dropped.length) {
     notices.push({
@@ -565,7 +592,7 @@ function memoryNotices(dropped: string[]): Notice[] {
   return notices;
 }
 
-/** Apply a reply's approved effects to the session (effects.py): what the agent saved joins
+/** Apply a reply's approved effects to the session: what the agent saved joins
  * the lists, what it remembered joins memory. Returns the notices to show. */
 export function applyEffects(
   session: Session,
@@ -645,12 +672,14 @@ export function applyEffects(
       notices.push(...memoryNotices(result.dropped));
     } else if (effect.kind === "evening") {
       const names: string[] = [];
+      const full = new Set<string>();
       for (const id of effect.product_ids ?? []) {
         const product = items.products.get(id);
         if (!product) continue;
         const result = addProduct(next, product);
         next = result.session;
         if (result.added) names.push(productName(product));
+        if (result.full) full.add(`Your shortlist holds up to ${MAX_SHORTLIST} pieces.`);
       }
       for (const id of effect.book_ids ?? []) {
         const book = items.books.get(id);
@@ -658,6 +687,7 @@ export function applyEffects(
         const result = addBook(next, book);
         next = result.session;
         if (result.added) names.push(book.title);
+        if (result.full) full.add(`Your reading list holds up to ${MAX_SHORTLIST} books.`);
       }
       for (const id of effect.drink_ids ?? []) {
         const cocktail = items.cocktails.get(id);
@@ -665,12 +695,14 @@ export function applyEffects(
         const result = addCocktail(next, cocktail);
         next = result.session;
         if (result.added) names.push(cocktail.name);
+        if (result.full) full.add(`Your shortlist holds up to ${MAX_SHORTLIST} drinks.`);
       }
-      notices.push(
-        names.length
-          ? { message: `Saved the evening: ${names.join(", ")}.`, tone: "success" }
-          : { message: "Everything was already saved.", tone: "info" },
-      );
+      if (names.length) {
+        notices.push({ message: `Saved the evening: ${names.join(", ")}.`, tone: "success" });
+      } else if (!full.size) {
+        notices.push({ message: "Everything was already saved.", tone: "info" });
+      }
+      for (const message of full) notices.push({ message, tone: "info" });
     }
   }
   return { session: next, notices };

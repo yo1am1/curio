@@ -104,6 +104,7 @@ class CocktailRecommender:
         alcohol: AlcoholFilter = "any",
         max_missing: int = 2,
         top_k: int = 10,
+        exclude_ingredients: Sequence[str] = (),
     ) -> list[PantryMatch]:
         ...
         # Ingredient matching is case- and plural-insensitive and treats "Lime" as covering
@@ -162,7 +163,7 @@ with its pages in the web app's registry (`web/src/domains/registry.ts`). Books 
 - `GET /cocktails/{id}` -> `Cocktail` (404 unknown).
 - `POST /cocktails/search` body `CocktailQuery` -> `list[CocktailHit]`.
 - `GET /cocktails/{id}/similar?top_k=5&alcohol=any` -> `list[CocktailHit]`.
-- `POST /cocktails/pantry` body `{"ingredients": [...], "alcohol": "any", "max_missing": 2, "top_k": 10}`
+- `POST /cocktails/pantry` body `{"ingredients": [...], "alcohol": "any", "max_missing": 2, "top_k": 10, "exclude_ingredients": []}`
   -> `list[PantryMatch]`.
 - All cocktail endpoints return 503 `"Cocktail recipes are not prepared: run scripts.prepare_cocktails."`
   when the catalog is missing.

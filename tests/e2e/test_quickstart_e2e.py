@@ -68,9 +68,9 @@ def test_app_lands_on_cocktails_and_explains_the_rest(quickstart_web):
     page.get_by_role("navigation", name="Cocktails pages").get_by_role(
         "link", name="Ask Curio"
     ).click()
-    expect(page.get_by_role("heading", name="Mix something new tonight.")).to_be_visible()
+    expect(page.get_by_role("heading", name="Ask Curio about cocktails")).to_be_visible()
     expect(page.get_by_text("search recipes on the Cocktails page", exact=False)).to_be_visible()
-    expect(page.get_by_text("To enable chat, set LLM_MODEL", exact=False)).to_be_visible()
+    expect(page.get_by_text("To add one, set LLM_MODEL", exact=False)).to_be_visible()
     expect(page.get_by_label("Message Curio")).to_have_count(0)
     web.shot("quickstart-03-chat-off")
 

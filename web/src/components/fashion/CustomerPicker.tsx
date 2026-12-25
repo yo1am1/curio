@@ -3,12 +3,13 @@ import type { DemoCustomer } from "../../api/types";
 import { usePageState } from "../../state/pageState";
 import { Combobox } from "../../ui/Combobox";
 import { Field, Select } from "../../ui/Field";
+import { ErrorMessage } from "../../ui/StateMessage";
 import { Toggle } from "../../ui/Toggle";
 import styles from "./Fashion.module.css";
 import type { Shopper } from "./useCustomer";
 
 /**
- * Pick a shopping history: a few explained examples, or (on request) every customer id.
+ * Pick a shopping history: a few explained examples, or (on request) every shopper id.
  */
 export function CustomerPicker({
   customer,
@@ -25,14 +26,22 @@ export function CustomerPicker({
   const users = useUsers(all);
   return (
     <div className={styles.picker}>
+      {all && users.error ? (
+        <ErrorMessage
+          error={users.error}
+          retry={() => {
+            void users.refetch();
+          }}
+        />
+      ) : null}
       {all ? (
         <Combobox<number>
           label="Shopping history"
           multiple={false}
           options={users.data ?? []}
           value={customer ? [customer.user_id] : []}
-          optionLabel={(id) => `Customer #${String(id)}`}
-          placeholder={users.isPending ? "Loading customers…" : "Type a customer number"}
+          optionLabel={(id) => `Shopper #${String(id)}`}
+          placeholder={users.isPending ? "Loading shoppers…" : "Type a shopper number"}
           onChange={(ids) => {
             onChange(ids[0] ?? null);
           }}
@@ -64,7 +73,7 @@ export function CustomerPicker({
           if (!value && !isExample) onChange(examples[0]?.user_id ?? null);
         }}
       >
-        Browse all customers
+        Browse all shoppers
       </Toggle>
       {customer?.description ? <p className={styles.caption}>{customer.description}</p> : null}
     </div>

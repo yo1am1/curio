@@ -32,7 +32,7 @@ const STATUS = {
   ok: { icon: Check, label: "done" },
   error: { icon: CircleAlert, label: "failed" },
   blocked: { icon: Ban, label: "blocked" },
-  pending: { icon: Hourglass, label: "waiting for you" },
+  pending: { icon: Hourglass, label: "asked for your approval" },
   skipped: { icon: MinusCircle, label: "skipped" },
 } as const;
 

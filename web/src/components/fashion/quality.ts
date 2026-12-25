@@ -45,3 +45,16 @@ export function qualityRows(evaluation: Evaluation): {
         : null,
   };
 }
+
+/** How repeat purchases limit the comparison, from the counts the evaluation stored; its own
+ * description when an older file has no counts. */
+export function repeatLimitation(evaluation: Evaluation): string | null {
+  const stored = evaluation.repeat_purchase_limitation;
+  const all = stored?.full_holdout_unique_user_items;
+  const novel = stored?.novel_holdout_unique_user_items;
+  if (typeof all === "number" && typeof novel === "number") {
+    const count = (value: number) => value.toLocaleString("en-US");
+    return `Of the ${count(all)} items customers bought in the holdout, ${count(all - novel)} were repeat purchases, which strategies that show only new items cannot match.`;
+  }
+  return typeof stored?.description === "string" ? stored.description : null;
+}

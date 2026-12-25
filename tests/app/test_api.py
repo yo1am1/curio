@@ -684,11 +684,14 @@ def test_cocktail_pantry_and_its_validation(cocktail_client) -> None:
     assert match["cocktail"]["name"] == "Virgin Mojito"
     assert match["missing"] == [] and match["coverage"] == 1.0
     assert cocktail_client.post("/cocktails/pantry", json={"ingredients": []}).json() == []
+    avoiding = {**body, "exclude_ingredients": ["Mint"]}
+    assert cocktail_client.post("/cocktails/pantry", json=avoiding).json() == []
     for invalid in (
         {"ingredients": ["lime"], "max_missing": 4},
         {"ingredients": ["lime"], "top_k": 0},
         {"ingredients": [""]},
         {"ingredients": ["x"] * 31},
+        {"ingredients": ["lime"], "exclude_ingredients": ["x"] * 11},
         {},
     ):
         assert cocktail_client.post("/cocktails/pantry", json=invalid).status_code == 422

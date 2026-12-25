@@ -11,7 +11,8 @@ export class ApiError extends Error {
   }
 }
 
-export const UNAVAILABLE = "The catalog service is unavailable. Please try again.";
+export const UNAVAILABLE =
+  "Curio's server did not answer. Check that it is still running, then try again.";
 
 /** The readable message of a FastAPI error body: `detail` as a string, or the first
  * validation error's message. */

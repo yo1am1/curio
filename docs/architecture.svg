@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="980" viewBox="0 0 1200 980" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
   <title>Curio architecture</title>
-  <desc>Three layers. curio.app (the React web app, served by the FastAPI service, and the domain registry) calls curio.engine, a domain-free agent engine that plans, calls policy-gated tools, asks for signed approval before state changes and verifies answers against tool evidence, with any LangChain chat model on the side. The engine runs one toolkit per domain: fashion, cocktails and books, each with its own recommenders and data. Two composed domains build on them: pairings (a book to a drink, from books and cocktails) and evening (Plan my evening: an outfit, a book and a paired drink). An architecture test keeps the engine free of domain imports.</desc>
+  <desc>Three layers. curio.app (the React web app, served by the FastAPI service, and the domain registry) calls curio.engine, a domain-free agent engine that plans, calls policy-gated tools, asks for signed approval before state changes and renders the facts the model cites from the catalog and checks the values it types, with any LangChain chat model on the side. The engine runs one toolkit per domain: fashion, cocktails and books, each with its own recommenders and data. Two composed domains build on them: pairings (a book to a drink, from books and cocktails) and evening (Plan my evening: an outfit, a book and a paired drink). An architecture test keeps the engine free of domain imports.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#8a7f72"/>
@@ -40,7 +40,7 @@
   <text x="430" y="178" class="t">/chat, /chat/stream (NDJSON steps)</text>
   <text x="430" y="197" class="t">/search, /users/{id}/recommendations, /outfits</text>
   <text x="430" y="216" class="t">/cocktails, /books, /pairings, /evening</text>
-  <text x="430" y="235" class="s">Stateless; serves web/dist; OpenAPI at /docs</text>
+  <text x="430" y="235" class="s">Stateless; serves web/dist; schema at /openapi.json</text>
 
   <text x="820" y="156" class="h2">Domain registry</text>
   <text x="820" y="178" class="t">Serves whichever domains are prepared</text>
@@ -65,13 +65,13 @@
 
   <text x="58" y="392" class="h2">Policy-gated tools</text>
   <text x="58" y="412" class="t">READ runs directly · ASK pauses with quick replies</text>
-  <text x="58" y="430" class="t">APPROVE only proposes: HMAC-signed, expiring,</text>
-  <text x="58" y="448" class="t">bound to tool and domain, can only be narrowed</text>
+  <text x="58" y="430" class="t">APPROVE only proposes: signed, expiring, answered once,</text>
+  <text x="58" y="448" class="t">bound to domain and session, can only be narrowed</text>
 
   <text x="490" y="392" class="h2">Grounding</text>
-  <text x="490" y="412" class="t">Prices, IDs, names, ratings and amounts checked</text>
-  <text x="490" y="430" class="t">against tool evidence; one self-correction,</text>
-  <text x="490" y="448" class="t">then a deterministic fallback from catalog facts</text>
+  <text x="490" y="412" class="t">Facts the model cites are rendered from the</text>
+  <text x="490" y="430" class="t">catalog; typed values are checked. One</text>
+  <text x="490" y="448" class="t">self-correction, then a catalog-facts fallback</text>
 
   <text x="58" y="474" class="s">Budgets: 5 tool calls and 90 s per turn · every step streamed · shared wire models and chat model factory</text>
 

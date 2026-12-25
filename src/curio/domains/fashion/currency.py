@@ -13,8 +13,12 @@ from typing import Literal
 Currency = Literal["EUR", "USD", "GBP"]
 CURRENCY_NAMES: dict[Currency, str] = {"EUR": "euros", "USD": "US dollars", "GBP": "pounds"}
 
-# "150", "99.50", "1,500", "1 500", "99,5": digits with thousands or decimal separators.
-_AMOUNT = r"(\d[\d,. ]*\d|\d)"
+# "150", "99.50", "1,500", "1 500", "1.500,00", "99,5": digits with thousands or
+# decimal separators. A space only joins groups of three digits, so "€100 7pm" is 100.
+_AMOUNT = (
+    r"(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?(?![.,]?\d)|\d{1,3}(?:[, ]\d{3})+(?:\.\d+)?(?!\d)|"
+    r"\d+(?:[.,]\d+)?(?!\d))"
+)
 # A currency before the amount ("€150", "$ 150", "US$150", "USD 150") or after it
 # ("150 €", "150 eur", "150 dollars", "80 quid").
 _BEFORE = r"(US\$|\$|€|£|eur\b|usd\b|gbp\b)\s?"
@@ -31,6 +35,7 @@ _BUDGET = re.compile(
 )
 _ANY_MONEY = re.compile(rf"(?<![\w$€£]){_MONEY}", re.IGNORECASE)
 _THOUSANDS = re.compile(r"\d{1,3}(?:[, ]\d{3})+(?:\.\d+)?")
+_DOT_THOUSANDS = re.compile(r"\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?")
 _DECIMAL_COMMA = re.compile(r"\d+,\d{1,2}")
 
 
@@ -57,12 +62,14 @@ def _currency(sign: str) -> Currency:
 def parse_amount(raw: str) -> float | None:
     """A written amount ("1,500", "99,5", "1 500") as a number, None when it is not one."""
     raw = raw.strip()
-    if _THOUSANDS.fullmatch(raw):
+    if _DOT_THOUSANDS.fullmatch(raw):
+        raw = raw.replace(".", "").replace(",", ".")
+    elif _THOUSANDS.fullmatch(raw):
         raw = raw.replace(",", "").replace(" ", "")
     elif _DECIMAL_COMMA.fullmatch(raw):
         raw = raw.replace(",", ".")
     try:
-        return float(raw.replace(" ", ""))
+        return float(raw)
     except ValueError:
         return None
 

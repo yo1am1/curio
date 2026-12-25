@@ -11,6 +11,9 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   iconEnd?: ReactNode;
   pressed?: boolean;
   block?: boolean;
+  /** Unavailable for now, but still focusable: a click does nothing. Unlike `disabled`, the
+   * button the visitor has just used keeps the keyboard focus. */
+  "aria-disabled"?: boolean;
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
@@ -24,6 +27,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     className,
     children,
     type = "button",
+    onClick,
+    "aria-disabled": unavailable,
     ...rest
   },
   ref,
@@ -45,6 +50,14 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       className={classes}
       aria-pressed={pressed}
       data-pressed={pressed ? "true" : undefined}
+      aria-disabled={unavailable || undefined}
+      onClick={
+        unavailable
+          ? (event) => {
+              event.preventDefault();
+            }
+          : onClick
+      }
       {...rest}
     >
       {icon ? (

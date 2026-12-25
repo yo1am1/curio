@@ -64,10 +64,11 @@ export function PairingPanel({
           variant="secondary"
           size="sm"
           icon={<RefreshCw />}
-          disabled={sets < 2 || isFetching}
-          title="Another set of drinks for the same profile"
+          disabled={sets < 2}
+          aria-disabled={isFetching}
+          title="Show a different set of drinks"
           onClick={() => {
-            setSeed((seed + 1) % Math.max(sets, 1));
+            if (!isFetching) setSeed((seed + 1) % Math.max(sets, 1));
           }}
         >
           Another pairing

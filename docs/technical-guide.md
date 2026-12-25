@@ -149,7 +149,7 @@ numbers books by popularity). It loads in about 3 seconds (2.8 s measured, impor
 
 | Feature | How it works |
 |---|---|
-| Search | TF-IDF cosine over title (×3), series, authors, genres (×2), reader shelves and the description (×0.3), scaled by the share of query words a book uses, then by a quality prior (Bayesian-average rating and log popularity) that scales it by 0.65 to 1, so it orders near-ties without overriding relevance. Genre names ("sci-fi", "ya", "classics") become genre filters, the first mood word ("cosy", "dark", "funny") the mood filter, "short" a 250-page limit, and "by <author>" an author filter when the name is in the catalog. Only the topic counts: words about the person or occasion ("gift", "mom", "loves", "long flight") are dropped when anything else describes the book, bare one- or two-digit numbers always are, and a title counts only when it matches two query words or the query names the whole title ("dune", "catch 22"). A reader's age ("for a 10 year old") becomes the Children's genre up to 12 and Young adult up to 17; "world war 2" (or "wwii", "second world war") matches the shelves readers file that war under. Each author appears at most twice and each series once, with its earliest book the search found ("fantasy" shows Harry Potter and the Sorcerer's Stone, not all seven), unless the query names the series or the author. |
+| Search | TF-IDF cosine over title (×3), series, authors, genres (×2), reader shelves and the description (×0.3), scaled by the share of query words a book uses, then by a quality prior (Bayesian-average rating and log popularity) that scales it by 0.65 to 1, so it orders near-ties without overriding relevance. Genre names ("sci-fi", "ya", "classics") become genre filters, the first mood word ("cosy", "dark", "funny") the mood filter, "short" a 250-page limit, and "by <author>" an author filter when the name is in the catalog. Only the topic counts: words about the person or occasion ("gift", "mom", "loves", "long flight") are dropped when anything else describes the book, bare one- or two-digit numbers always are, and a title counts only when it matches two query words or the query names the whole title ("dune", "catch 22"). A reader's age ("for a 10 year old") becomes the Children's genre up to 12 and Young adult up to 17; "world war 2" (or "wwii", "second world war") matches the shelves readers file that war under. Each author appears at most twice and each series once, with its earliest book the search found ("fantasy" shows Harry Potter and the Sorcerer's Stone, not all seven), unless the query names the series or the author. A query that is a whole title puts that book first, unless the caller's own filters leave it out. |
 | "Like <title>" | "fantasy like The Name of the Wind" seeds the search with that book: candidates are what its readers also liked (75 %) blended with shelf similarity (25 %), its own series is left out, and the other words still have to match. The same author and series limits apply. |
 | Readers also liked | Item-item collaborative filtering precomputed by `prepare_books` from ~6 M ratings: "liked" is 4 or 5 stars, and the score is an asymmetric cosine `c / (n_i^0.35 · n_j^0.65)` (c readers liked both; n readers liked each), which damps blockbusters every reader liked, shrunk by `c / (c + 10)`; pairs with fewer than 5 shared readers are dropped and each book keeps its 50 best. Books with few links are topped up by shelf similarity. Reasons name the shared readers ("960 readers who liked The Name of the Wind also liked this") and the link (same series, author or shelves). |
 | Because you liked… | The neighbour scores of several liked books, summed; the seeds and their series are left out and each author appears at most twice. |
@@ -191,7 +191,7 @@ deterministic and offline: no model, no download, about a second to build at sta
 | Score | Each theme scores every recipe with the cocktail search index (`CocktailRecommender.term_scores`: TF-IDF cosine of weighted words), counted only when the recipe's ingredients or name use those words, plus a bonus for its signature drinks (most typical first) and glasses. A recipe's score is the profile-weighted sum, plus a bonus for a documented literary drink of the book's author (`LORE`: the Vesper for Ian Fleming, gin rickeys and mint juleps for F. Scott Fitzgerald, the Hemingway daiquiri and Death in the Afternoon, Chandler's gimlet, and for 1984 alone Orwell's Victory Gin as a pink gin, whose larger bonus makes it lead). |
 | Choose | The pool is the recipes scoring at least 30 % of the best, at most four sets' worth. Sets are drawn greedily: a pick sharing a base spirit (×0.7), a theme (×0.75), a name word or most ingredient families (×0.5) with an earlier pick of its set ranks lower. `seed` picks set `seed mod sets`, so "Another pairing" is deterministic; the agent passes the drinks already shown instead. |
 | Explain | The main reason cites the book and recipe evidence: "The Big Sleep (Mystery · shelved as noir) → a bitter, spirit-forward whiskey drink: Old Fashioned (Bourbon, Angostura Bitters)", or "Your reading list leans Mystery and noir (4 of 6 books) → …". Lore leads when it chose the drink. A second theme the recipe also pours, and why it is alcohol-free, follow (at most three reasons). |
-| Responsible drinking | A book whose genres or reader shelves say children's or young adult, `alcohol_free`, or an alcohol-free `cocktail_preferences` keep only recipes marked "Non alcoholic" (alcohol-free styles then describe what is poured: "a drawing-room cup of tea", not gin). Shots, drinks named as slammers or flaming, overproof spirits and crude names are never offered; avoided ingredients are left out with search's broad matching. Pairings make no health or allergen claims. |
+| Responsible drinking | A book whose genres or reader shelves say children's or young adult, `alcohol_free`, or an alcohol-free `cocktail_preferences` keep only recipes marked "Non alcoholic" (alcohol-free styles then describe what is poured: "a drawing-room cup of tea", not gin). Shots, drinks named as slammers or flaming, overproof spirits and crude names are never offered, which leaves 371 of the 425 recipes; avoided ingredients are left out with search's broad matching. Pairings make no health or allergen claims. |
 
 When no allowed recipe fits (an alcohol-free profile that avoids milk, say), the result is
 empty rather than a drink without a reason. `tests/domains/pairings/test_pairing_real_data.py`
@@ -224,9 +224,11 @@ message wrote the budget in another currency and the model passed the number, so
 result and the card both carry it. In chat, any invalid value an evening tool meets becomes a tool message the model
 can correct, never a failed turn. The
 drink is alcohol-free when the occasion asks for it ("alcohol-free", "sober", "mocktails",
-not when negated: "alcohol-free is boring"), mentions family, or gives a safety reason: a
-pregnancy ("pregnant", "expecting", "baby shower"), a driver ("designated driver",
-"driving") or kids. `alcohol_free` left out follows these words; an explicit `false`
+"I don't drink"; not when negated: "alcohol-free is boring"), mentions family, or gives a
+safety reason: a pregnancy ("pregnant", "expecting", "baby shower"), breastfeeding, recovery
+from addiction, a driver ("designated driver", "driving"), kids, or anyone under 18 (an age,
+teenagers, a school event). These are word rules and can miss an unusual phrasing; the
+Alcohol-free switch (`alcohol_free: true`) always applies. `alcohol_free` left out follows these words; an explicit `false`
 overrides them except a safety reason, and the plan then notes "The drink stays
 alcohol-free: you mentioned kids." Every
 part is optional: without fashion the outfit is listed in `missing` ("The outfit needs the
@@ -451,6 +453,7 @@ src/curio/
 │   ├── tools.py          # Policy (READ / ASK / APPROVE) and the shared AskShopper tool
 │   ├── schemas.py        # AgentStep, Intent, PendingAction, AppliedEffect, AssistantReply…
 │   ├── signing.py        # ActionSigner (HMAC proposals), narrow_args
+│   ├── facts.py          # Cite mode: fact references, their rendering and the report
 │   ├── grounding.py      # Facts bound to items, names, labels, GroundingReport counts
 │   ├── llm.py            # Chat model factory for any LangChain provider
 │   └── data.py           # DataFileMissingError, shared by every catalog loader
@@ -458,7 +461,7 @@ src/curio/
 │   │                     # cocktails; evening: + fashion, books, cocktails, pairings)
 │   ├── fashion/          # models, catalog, embeddings, vector_store, search, outfits,
 │   │   │                 # navigator (recommender bridge), recommenders/
-│   │   └── agent/        # toolkit, tools, intent, prompts, grounding, schemas
+│   │   └── agent/        # toolkit, tools, intent, prompts, facts, grounding, schemas
 │   ├── cocktails/        # models, catalog, recommend (search, similar, pantry), agent/
 │   ├── books/            # models, catalog, taxonomy, recommend, agent/
 │   ├── pairings/         # models, themes, pairer; agent/ (PairCocktail, PairedDrinkCheck)
@@ -470,6 +473,8 @@ src/curio/
     ├── services.py       # Composition root and domain registry
     ├── demo.py           # Demo customers
     ├── api.py            # FastAPI app
+    ├── hardening.py      # Request-body limits and the cap on concurrent agent turns
+    ├── healthcheck.py    # The container's health check
     └── web.py            # Serves the built React app (web/dist) beside the API routes
 web/                      # The React app (Vite, React 19, TypeScript); see "Web app" below
 examples/hello_domain/    # A complete teas domain on the engine (teas.py, its catalog teas.csv)
@@ -612,8 +617,8 @@ text/html`), the same rule the API uses in production; `CURIO_API_URL` points it
 another API and `CURIO_WEB_PORT` changes its port.
 
 **Production.** After `npm run build`, the API serves `web/dist` itself: `/assets/*` with
-long-lived caching, top-level files such as `favicon.svg`, and `index.html` for any GET
-that accepts `text/html` and matches no API route, so a deep link like `/ask/books` opens
+long-lived caching, top-level files such as `favicon.svg`, and `index.html` for `/`
+and for any GET that accepts `text/html` and matches no API route, so a deep link like `/ask/books` opens
 the app. API paths stay where they are (no `/api` prefix), and their 404s and 405s are
 unchanged. It is automatic when `WEB_DIST` (default `web/dist`, relative to where the API
 starts) holds a build, checked per request; `SERVE_WEB=false` turns it off. Open
@@ -777,9 +782,20 @@ catalog (`docker compose run --rm --user "$(id -u):$(id -g)" prepare-books`). Ru
 `docker compose --profile fashion restart api` works too. The CLIP model is downloaded once into the
 `hf-cache` volume; the image creates that directory for its non-root user.
 
+### Release image
+
+Every release is also a container image. It holds the code and the web app but no data, so give
+it a prepared `data` folder. `scripts/quickstart.sh` makes one for cocktails and books (the
+Docker quick start keeps its data in a volume instead):
+
+```bash
+docker run --rm -p 127.0.0.1:8000:8000 -v "$PWD/data:/app/data:ro" ghcr.io/yo1am1/curio:latest
+```
+
 ## LLM configuration
 
-The assistant works with any LangChain chat provider, configured only through `.env`:
+The assistant works with any LangChain chat provider, configured through `.env` or the
+environment:
 
 ```bash
 LLM_PROVIDER=openai                       # openai | anthropic | azure_openai | ...
@@ -800,7 +816,7 @@ to start without it then, and refuses a shorter key at any time.
 `AGENT_TURN_DEADLINE_SECONDS` (default 90) is the wall-clock budget of one agent turn and
 `LLM_TIMEOUT_SECONDS` (default 60) the timeout of one model call. `LLM_MAX_TOKENS`
 (default 4096) caps the output of one model call. Keep the defaults in
-production; the [agent evaluation](agent-eval.md) raises both for a relayed model that can
+production; the [agent evaluation](agent-eval.md) raises the two time limits for a relayed model that can
 take minutes per request.
 
 ## API
@@ -810,6 +826,7 @@ take minutes per request.
 | GET | `/health` | Index and catalog sizes, whether chat and ranking are enabled, `fashion_enabled`, `cocktails_enabled`, `cocktail_count`, `books_enabled`, `book_count`, `llm_configured`, and `domains` (as below) |
 | GET | `/domains` | Every registered domain in display order: `id`, `label`, `enabled`, `chat_enabled`, `item_count`, `hint` |
 | GET | `/products/{id}` | Product details |
+| GET | `/products/{id}/image` | The product's photo |
 | GET | `/products/{id}/graph` | Bounded product neighborhood: nodes and edges |
 | GET | `/products/{id}/related?kind=complement\|alternative` | Co-purchased complements or higher-priced alternatives |
 | GET | `/products/{id}/similar` | Products whose photos look most alike (CLIP item-to-item), from any section; the agent's FindRelated keeps them in the product's audience |
@@ -824,7 +841,7 @@ take minutes per request.
 | GET | `/users/{id}/recommendations?strategy=learned\|repeat\|collaborative\|graph\|content` | Personalised recommendations; learned, repeat, collaborative and graph hits include reasons |
 | GET | `/cocktails/ingredients`, `/cocktails/categories` | Distinct ingredient names (catalog spelling) and categories |
 | POST | `/cocktails/search` | `{"query": "fresh lime and mint", "ingredients": [], "exclude_ingredients": [], "alcohol": "any\|alcoholic\|non_alcoholic", "category": null, "top_k": 10}` |
-| POST | `/cocktails/pantry` | `{"ingredients": ["Gin", "Lime"], "alcohol": "any", "max_missing": 2, "top_k": 10}`: drinks you can make, with what is missing |
+| POST | `/cocktails/pantry` | `{"ingredients": ["Gin", "Lime"], "alcohol": "any", "max_missing": 2, "top_k": 10, "exclude_ingredients": []}`: drinks ranked by what you have, with what is missing |
 | GET | `/cocktails/{id}` | Full recipe (404 for an unknown ID) |
 | GET | `/cocktails/{id}/similar?top_k=5&alcohol=any` | Drinks sharing the most distinctive ingredients |
 | GET | `/books/genres`, `/books/moods` | Genres in use (most common first) and the browse moods |
@@ -855,9 +872,20 @@ package metadata.
 
 ### HTTP limits and security settings
 
-The API has no login. These settings bound what an anonymous client can do; all are read
-from the environment or `.env` (see `.env.example`), and SECURITY.md says what they do not
-cover.
+The API has no login. These settings bound what an anonymous client can do, and
+[SECURITY.md](../SECURITY.md) says what they do not cover.
+
+Docker Compose takes `CURIO_HOST`, `CURIO_PORT` and `ALLOWED_HOSTS` from the shell or `.env`,
+and the others from `.env`. `scripts/quickstart.sh` takes `CURIO_HOST`, `CURIO_PORT`,
+`ALLOWED_HOSTS`, `ENABLED_DOMAINS`, `DATA_DIR` and `WEB_CONCURRENCY` from the shell only; it
+reads the others, and `LLM_*`, from `.env` too. To open Curio to your network:
+
+```bash
+CURIO_HOST=0.0.0.0 ALLOWED_HOSTS=localhost,127.0.0.1,curio.lan scripts/quickstart.sh
+```
+
+Replace `curio.lan` with the name or address others will use. Keep `127.0.0.1`: the script checks
+the server there.
 
 | Setting | Default | Effect |
 |---|---|---|
@@ -878,6 +906,16 @@ logged at DEBUG only.
 
 ## Offline evaluation
 
+The last week of purchases is held out, and 819 sampled customers bought in it:
+
+| Strategy | MAP@12 | Hit rate |
+|---|---|---|
+| Learned ranker | 0.0302 | 13.9% |
+| Buy again | 0.0248 | 11.1% |
+
+The paired bootstrap interval crosses zero, so one week does not show the ranker is better.
+Scores cover all holdout purchases, including repeats.
+
 Train the optional learned model before starting the API. Its default leaves the
 last week out; explicit training dates make comparisons reproducible:
 
@@ -887,14 +925,13 @@ uv run python -m scripts.evaluate --data-dir data --ranker data/ranker.json \
   --qdrant-path .qdrant --output data/evaluation.json
 ```
 
-A fresh model is loaded at API startup. Without it, the existing strategies work
-and `strategy=learned` returns 503. Evaluation rejects any artifact whose training
-reaches the holdout cutoff. On the 819-customer final week, observed MAP@12 is
-0.0302 versus 0.0248 for deterministic buy-again; hit rate is 13.9% versus 11.1%.
-The paired bootstrap interval crosses zero, so this does not establish superiority
-from that week alone. Accuracy is not variety: on the same week, 44% of the
-ranker's slots are pieces the customer already bought (63% for buy-again), and 91% of
-its lists show one style in more than one colour (9.2 distinct styles in 12 slots).
+The API loads the model when it starts. Without it, the other strategies work and
+`strategy=learned` returns 503. Evaluation rejects a model whose training reaches the holdout
+week.
+
+Accuracy is not variety. On the same week, 44% of the ranker's slots are pieces the customer
+already bought (63% for buy-again), and 91% of its lists show one style in more than one
+colour (9.2 distinct styles in 12 slots).
 `scripts.evaluate` reports these per strategy as `list_makeup`; the ranking itself does
 not collapse colourways or cap re-purchases. Full evidence and the three earlier validations are in the
 [recommendation audit](research/fashion/recommendation-audit.md).
@@ -911,13 +948,9 @@ opt-in versioned feature contract; its mixed development results were not promot
 See the [quality research and implementation direction](research/fashion/recommendation-research.md)
 for the retrieval bottleneck, dataset comparison and next experiments.
 
-The full holdout, including repeat purchases, is now the primary comparison.
-`strategy=repeat` exposes the strong recent-purchases plus best-sellers baseline.
-Evaluation reports customer hit rate and macro recall@12 beside MAP@12, and keeps
-unrestricted popularity separate from new-item-only popularity. See the current
-[recommendation audit](research/fashion/recommendation-audit.md) for reproduced validation and
-MVP work; the earlier new-item benchmark below describes the previous branch state.
-Use `--holdout-end YYYY-MM-DD` to reproduce earlier validation weeks.
+Evaluation reports customer hit rate and macro recall@12 beside MAP@12, and keeps unrestricted
+popularity separate from new-item-only popularity. `strategy=repeat` is the buy-again baseline:
+recent purchases, then best-sellers. `--holdout-end YYYY-MM-DD` reproduces earlier weeks.
 
 ```bash
 uv run python -m scripts.evaluate --data-dir data
@@ -926,66 +959,10 @@ uv run python -m scripts.evaluate --data-dir data
 uv run python -m scripts.evaluate --data-dir data --qdrant-path .qdrant --output data/evaluation.json
 ```
 
-### Historical discovery benchmark
+### Earlier results
 
-The following results describe the earlier system, before repeat-aware ranking.
-For the current learned model and buy-again comparison, see the beginning of this
-section and the [recommendation audit](research/fashion/recommendation-audit.md).
-
-The last seven calendar days (2020-09-16 to 09-22) are held out. Popularity, collaborative
-filtering and co-purchase links are rebuilt from every shopper's purchases before that
-week; nothing from the holdout week reaches training. Results on the default sample (5,000
-customers, seed 42; 819 of them bought in the holdout week, 794 something new):
-
-| Strategy | MAP@12, new items | vs popularity | MAP@12, all purchases | Catalog coverage |
-|---|---|---|---|---|
-| Collaborative (item-to-item, all shoppers) | 0.0168 | 1.40x | 0.0160 | 24.9% |
-| Popularity (all shoppers, last 7 days) | 0.0119 | 1.00x | 0.0113 | 0.1% |
-| Knowledge graph | 0.0101 | 0.85x | 0.0097 | 18.4% |
-| Content-based | 0.0054 | 0.45x | 0.0052 | 32.4% |
-
-These discovery methods excluded past purchases, so new-item MAP was their primary
-comparison. JSON output also included list fill. Users without both training and
-holdout purchases were excluded.
-
-### What the recommendation audit found
-
-An audit of the earlier system found the recommenders learning from the 5,000 sampled
-customers only, 2% of the window's purchases. Each fix was measured on the holdout week:
-
-| Change | Before | After |
-|---|---|---|
-| Collaborative: user-based on the sample -> item-to-item on all shoppers | 0.0088 | 0.0168 |
-| Popularity: sample, 14 days -> all shoppers, 7 days | 0.0050 | 0.0119 |
-| Graph evaluation: links from the sample -> all shoppers, as in production | 0.0077 | 0.0101 |
-| Content-based: one averaged taste vector -> one per product group | 0.0046 | 0.0054 |
-
-Settings were chosen on three earlier validation weeks (holdouts starting 08-26, 09-02 and
-09-09) and the table above was measured once afterwards. The chosen collaborative settings
-(popularity damping 0.3, a 7-day half-life on the customer's history) scored best on the
-validation mean; 7 days of popularity beat 5 and 14. Two ideas were tested and dropped:
-
-- **Padding photos to a square before CLIP**, so its center crop keeps a dress's neckline
-  and hem, made content-based worse (0.0052 to 0.0032): the crop keeps fabric, print and
-  colour at a higher resolution, which predicts purchases better.
-- **Fusing strategies with reciprocal rank fusion.** The earlier hybrid (collaborative +
-  content) was the best strategy against the weak user-based CF, but next to item-to-item
-  CF fusion added nothing (+0.1% on validation) and fusing content hurt (-18%), so the
-  hybrid was removed.
-
-Re-recommending a customer's own recent purchases would score 0.0212 on all purchases,
-because many H&M customers rebuy items. Those earlier recommenders excluded past
-purchases and lost that signal on the "all purchases" column. The current repeat
-baseline and learned ranker can recommend past purchases.
-
-The prepared sample and catalog can reflect the full observation window (the catalog is
-the set of products the sample bought), so these are sample-level results, not a
-population estimate or a competition leaderboard score. In evaluation, co-purchase lift
-counts only baskets with catalog products. CLIP image vectors are fixed features, but index
-provenance is not recorded.
-
-How the project was built and reviewed is summarised in
-[how it was built](how-it-was-built.md).
+The [discovery benchmark](discovery-benchmark.md) measures the system before repeat-aware
+ranking and lists what the first audit fixed.
 
 ## Development
 
@@ -1092,12 +1069,21 @@ example `8100-8199`) limits the ports the servers use, and `E2E_REQUIRE_DATA=1` 
 cocktail or book files into an error instead of skipped tests. The default `uv run pytest`
 run excludes these tests.
 
-The `checks` job also type-checks `curio.engine` with mypy (`uv run mypy`). A second CI job, `web`, runs `npm ci`, lint (ESLint and Prettier), the type check, the
+### CI
+
+The `checks` job of `.github/workflows/ci.yml` runs `uv sync --locked`, Ruff, mypy on
+`curio.engine` (`uv run mypy`), `scripts.prepare_cocktails` (so the probes on the real recipe
+catalog run instead of skipping), the offline test suite, a startup check of the real API with
+only the recipes (the runner has no H&M data: `/health` must report cocktails served and
+fashion not, `/products/1` must be 503 and recipe search 200) and `docker compose config` for
+every profile. It needs no secrets.
+
+A second job, `web`, runs `npm ci`, lint (ESLint and Prettier), the type check, the
 Vitest suite and the production build of `web/` on Node 26, the same as the Docker build. A third, `e2e-demo`, prepares
 the recipes and goodbooks-10k (its source files are cached per pinned commit with
 `actions/cache` and checked by SHA-256 on every use), runs the 15 golden pairing checks on
 that real data, builds the app, installs Chromium and runs `tests/e2e` with
-`E2E_REQUIRE_DATA=1`: the 39 tests that need no H&M data run, the 46 marked `fashion` skip.
+`E2E_REQUIRE_DATA=1`: the 40 tests that need no H&M data run, the 46 marked `fashion` skip.
 The fashion tests run locally on the prepared H&M data.
 
 The "Docker image" workflow builds and smoke-tests the image, and its `demo` job runs the
@@ -1107,11 +1093,7 @@ search and a planned evening over HTTP. It reports the cold-start time in the jo
 Both workflows also run every Monday, so a change upstream is noticed without a push; a
 scheduled run releases nothing.
 
-CI (`.github/workflows/ci.yml`) runs `uv sync --locked`, Ruff, `scripts.prepare_cocktails`
-(so the probes on the real recipe catalog run instead of skipping), the offline test suite,
-a startup check of the real API with only the recipes (the runner has no H&M data: `/health`
-must report cocktails served and fashion not, `/products/1` must be 503 and recipe search
-200) and `docker compose config` for every profile. It needs no secrets.
+### What the offline suite covers
 
 The offline suite covers fashion-less serving in `tests/app/test_optional_domains.py` (real
 `Settings` over a temporary data folder; CLIP and Qdrant fail the test if touched); the web
@@ -1129,7 +1111,8 @@ a scripted model (`tests/agents/test_outfit_agent.py`) and API tests in `tests/a
 ### Releases
 
 Releases are cut from `main` by changing the version, never by pushing tags by hand. Set
-`version` in `pyproject.toml` and `CITATION.cff`, run `uv lock`, and rename
+`version` in `pyproject.toml` and `CITATION.cff`, the version at the top of
+[Extending Curio](extending.md), run `uv lock`, and rename
 `## [Unreleased]` in the changelog to `## [X.Y.Z] - YYYY-MM-DD` (plus the compare links at
 the bottom). When CI passes on that `main` commit, the Release workflow
 (`.github/workflows/release.yml`) first checks that the changelog has that section, then

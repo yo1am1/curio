@@ -6,18 +6,104 @@ All notable changes to Curio are recorded here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- Plan my evening keeps the drink alcohol-free when the occasion mentions someone under 18 (an
+  age, a relative's age, teenagers, a school event), breastfeeding or recovery from alcohol
+  addiction. It matches words, so it can miss an unusual phrasing: the Alcohol-free switch is
+  the sure way.
+
 ### Fixed
 
-- Release workflow: a push to `main` that does not change the version no longer fails. The
-  image job compared the published image with the pushed commit even when there was nothing
-  to release.
+- Searching for a book by its exact title now shows that book first, also when it is a later book
+  of a series or its title contains words such as "memoirs" or "brief".
+- Plan my evening now offers an alcohol-free drink when the occasion says "I don't drink" or "not
+  drinking".
+- A drink or book search in another script, or with only punctuation, now finds nothing instead of
+  listing unrelated items.
+- A budget no longer joins the number after it, so "under €100 7pm" is €100.
+- Drink searches such as "no egg" and "gin without lime" now leave out drinks with that
+  ingredient.
+- "What can I make?" now leaves out drinks with ingredients you asked Curio to avoid, unless you
+  pick the ingredient yourself.
+- The API answers 422 instead of 500 for values it cannot repeat as JSON, such as NaN or half an
+  emoji, and 422 responses no longer repeat the rejected value.
+- A PNG with an oversized text chunk is refused with a 400 instead of failing with a 500.
+- `GET /` serves the web app to every client, including `curl` and uptime checks.
+- `create_app(settings=...)` uses the given settings for the data and the web app.
+- `scripts.prepare_cocktails` and `scripts.prepare_books` retry a download after a connection
+  error, a 429 or a 5xx response.
+- The evening page always shows the plan for the last occasion chosen, even when an older reply
+  arrives late.
+- A new evening plan is scrolled into view when it lands off screen, and screen readers announce
+  it.
+- The occasion, budget, audience and alcohol-free choices on the evening page survive a reload.
+- The evening chat knows the plan made on the Plan my evening page.
+- New conversation cancels a running answer even after you left the chat page.
+- A failed or interrupted chat message can be sent again after a reload, and an unsent draft is
+  kept.
+- "Ask Curio about it" is sent after the running answer instead of being dropped.
+- The chat records what a narrowed approval left out.
+- Two open tabs no longer overwrite each other's saved lists.
+- Saving an evening says which list is full.
+- Keyboard focus stays on the button after swapping a part of the evening.
+- Ask Curio is visible in the page links on phones.
+- A very long occasion no longer makes the page scroll sideways on phones.
+- Curio says that memory is kept in this browser until you remove it.
+- A rating that could not be sent shows a message.
+- The browser's Back button closes an open details dialog before it leaves the page.
+- A related list or a list of options that fails to load shows an error with Try again, not an
+  empty result.
+- Screen readers hear how many results a search found, or that it found none.
+- Saving an item or asking for another pairing keeps the keyboard's focus on the button.
+- A switch that is off is visible in light and dark mode.
+- Looping animations stop when the system asks for reduced motion.
+- The docs say which settings scripts/quickstart.sh takes from the shell only, and give a tested
+  command for serving a network.
+- .env.example lists LLM_TIMEOUT_SECONDS and LLM_MAX_TOKENS.
+- The architecture diagram shows cited facts and the address of the API schema, /openapi.json.
+- Release workflow: a push to `main` that does not change the version no longer fails.
+- `scripts/quickstart.sh` always lets `127.0.0.1` through `ALLOWED_HOSTS`, which its own readiness
+  check needs; without it the script never reported ready.
+- A chat message cut off by a reload says it was interrupted, not that the assistant is
+  unavailable.
+- With two tabs open, each tab's chat keeps working on its own evening plan and outfit after a
+  reload.
+- "Ask Curio about it" from a card inside a chat no longer adds an extra Back step.
+- The note about remembered tastes no longer lists an avoided ingredient that you picked yourself.
+- When remembered tastes leave no matching drinks, the message names those tastes.
+- "New conversation" is available while the first answer is running and after a first message
+  fails.
+- A question asked while Curio is still answering is shown as next.
+- Budgets may group thousands with a dot: "€1.500,00" is €1,500.
 
 ### Changed
 
-- Dependencies: 17 Python and 18 web packages, `setup-uv`, `setup-node` and the Node base
-  image are updated. `web/openapi.json` is regenerated (the upload field gains
-  `format: binary`). Dependabot leaves the Python base image on 3.13, the version
-  `pyproject.toml` and CI use.
+- `POST /cocktails/pantry` accepts `exclude_ingredients`.
+- Without fashion, the evening's book and drink cards show image and text side by side on wide
+  screens.
+- The saved counts beside the evening chat link to the lists.
+- Chat titles, setup notices, connection errors and the fact badge's tooltip use plainer words.
+- The evening page's save dialog uses Save and Cancel, and names the cocktail and fashion
+  shortlists.
+- A result list that reaches the page's limit says "Top 9" or "Top 12", because there may be more
+  matches.
+- An empty cocktail or book search names the likely cause: spelling, a remembered alcohol-free
+  taste, or text that is not in English.
+- "What can I make?" lists "Drinks from your ingredients", since some of them miss an ingredient.
+- The book dialog on a phone has a smaller cover, so Save is on the first screen.
+- The book dialog shows the rating as an orange star, as on the cards, and the recipe dialog shows
+  the category under the name.
+- The fashion pages say "shopper" throughout, use one name for each quality metric and explain
+  product connections in plain words.
+- The README is about a third shorter, opens with how facts are cited and how approvals can be
+  narrowed, and lists the limits in one section.
+- The README shows how to try the agent, its step trace and an approval without an LLM key, with
+  messages to type and what to check.
+- The grounding measurements and the earlier fashion discovery benchmark have their own pages,
+  docs/grounding-measurements.md and docs/discovery-benchmark.md.
+- Python, web, Node and GitHub Actions dependencies are updated. Dependabot leaves the Python base
+  image on 3.13, the version `pyproject.toml` and CI use.
 
 ## [3.2.0] - 2026-11-10
 

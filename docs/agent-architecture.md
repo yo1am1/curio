@@ -1,9 +1,9 @@
-# Curio agent: architecture and review
+# Agent architecture
 
-This page describes how Curio's agent plans, acts, verifies and hands control back to
-the shopper, in the fashion, cocktail and book domains, and in "Plan my evening", which
-composes them. It also records the review of
-the recommendation system and the earlier assistant that led to this design.
+This page describes how Curio's agent plans, acts, verifies and hands control back to the
+shopper, in the fashion, cocktail and book domains, and in "Plan my evening", which composes
+them. What the review before this design found is in [review
+findings](research/review-findings-2026-11.md).
 
 ## One engine, four toolkits
 
@@ -61,24 +61,24 @@ session fields (`book_preferences`, `book_shortlist` on `BookContext`), card IDs
 effects (`BookEffect`, which names the context field each effect field updates); the app adds
 them to its wire models and the book approval tools to `ApprovalTool`.
 
-The book → drink pairing is the one cross-domain feature. The book toolkit registers
-PairCocktail and exposes a `DrinkPairing` extension point; the pairings domain implements it
+Books reach drinks through an extension point. The book toolkit registers PairCocktail and
+exposes a `DrinkPairing` extension point; the pairings domain implements it
 (`CocktailPairing`) with the pairer and `PairedDrinkCheck`, and the app plugs it in when both
 books and cocktails are served. So `books` never imports `cocktails` or `pairings`.
 
-"Plan my evening" is the composition showcase: a domain whose toolkit uses three others'
-recommenders through one deterministic planner, with no change to the engine. Its toolkit's
-items are products, books and drinks together (`Turn[Product | Book | Cocktail]`, keyed in
-separate ID ranges), its effect `EveningEffect` names three context fields in `adds`, so the
-engine's existing effect merging saves one approval to three lists, and its grounding is the
-three domains' checks merged, plus three of its own: catalog drink names in any case and
-unmarked ("pour a mojito"; names that are also ordinary words, such as "Manhattan" or
-"Thriller", only in a drink context; names inside the plan's products, books, authors or own
-text are allowed), "<title> by <author>" against that book's authors, and prices in another
-currency ($, £), which never match the euro catalog. A save (SaveEvening) may name only the current
-plan's parts: the toolkit's `vet_proposal` hook, which the engine calls before it applies or
-signs any APPROVE action, refuses other IDs with a tool message. The hook is generic and
-optional, so the engine stays domain-free.
+"Plan my evening" is a composed domain. Its toolkit uses three others' recommenders through
+one deterministic planner, with no change to the engine. Its toolkit's items are products,
+books and drinks together (`Turn[Product | Book | Cocktail]`, keyed in separate ID ranges),
+its effect `EveningEffect` names three context fields in `adds`, so the engine's existing
+effect merging saves one approval to three lists, and its grounding is the three domains'
+checks merged, plus three of its own: catalog drink names in any case and unmarked ("pour a
+mojito"; names that are also ordinary words, such as "Manhattan" or "Thriller", only in a
+drink context; names inside the plan's products, books, authors or own text are allowed),
+"<title> by <author>" against that book's authors, and prices in another currency ($, £),
+which never match the euro catalog. A save (SaveEvening) may name only the current plan's
+parts: the toolkit's `vet_proposal` hook, which the engine calls before it applies or signs
+any APPROVE action, refuses other IDs with a tool message. The hook is generic and optional,
+so the engine stays domain-free.
 
 ## One turn
 
@@ -228,13 +228,14 @@ Goodreads averages and not to reveal endings.
 
 #### Cross-domain: pairing a drink with a book
 
-PairCocktail is the agent's one cross-domain tool. "What should I drink with The Name of the
-Wind?" is one call with the title; "pair a cocktail with my reading list" uses the reading
+PairCocktail is the book agent's one cross-domain tool. "What should I drink with The Name of
+the Wind?" is one call with the title; "pair a cocktail with my reading list" uses the reading
 list, liked genres and avoided genres from the turn context. It reads the same deterministic
-pairer as `POST /pairings/book-cocktail` ([technical guide](technical-guide.md#book--cocktail-pairing)),
-so the agent cites the pairer's reasons rather than inventing its own. The tool is
-registered with every book agent; when the server does not serve cocktails it returns a tool
-error saying pairing is unavailable, and the session prompt says so.
+pairer as `POST /pairings/book-cocktail` ([technical
+guide](technical-guide.md#book--cocktail-pairing)), so the agent cites the pairer's reasons
+rather than inventing its own. The tool is registered with every book agent; when the server
+does not serve cocktails it returns a tool error saying pairing is unavailable, and the
+session prompt says so.
 
 Safety follows the cocktail rules: a children's or young-adult book is always alcohol-free,
 whatever the model asks; the cocktail domain's remembered tastes (`TurnContext.cocktail_preferences`,
@@ -353,13 +354,13 @@ a year, an ingredient not in the recipe or listed without a measure) or a malfor
 reference is a verification failure, listed in the report's issues: one rewrite, then the
 fallback, as for any unverified claim.
 
-**Rendering happens on the server, before anything leaves it.** The engine renders every
-text it sends: the answer and its rewrite, the catalog-facts fallback (which now states its
-facts through references too), every AskShopper question and quick reply and the trace step
-that shows them. `/chat` and the final `reply` event of `/chat/stream` carry the same
-rendered text; the stream has no partial text events (steps carry server-written summaries,
-never the model's draft), so no reference reaches the client. A reference that fails is
-dropped from the text as well as reported.
+**Rendering happens on the server, before anything leaves it.** The engine renders every text
+it sends: the answer and its rewrite, the catalog-facts fallback (which states its facts
+through references too), every AskShopper question and quick reply and the trace step that
+shows them. `/chat` and the final `reply` event of `/chat/stream` carry the same rendered
+text; the stream has no partial text events (steps carry server-written summaries, never the
+model's draft), so no reference reaches the client. A reference that fails is dropped from the
+text as well as reported.
 
 **Rendered spans are trusted.** `render` returns the client's text and a copy for the
 backstop in which every rendered value is masked (a character no check reads) while item
@@ -373,16 +374,15 @@ verified when the three facts are references).
 
 ### Why the design changed
 
-The free-text check was measured on three blind held-out sets (below): recall 0.846 and
-false alarms 0.171 on v1, 0.902 / 0.184 on v2, and 0.800 / 0.250 on v3, written fresh and
-scored once. Each version scored 1.0 / 0.0 on the sets it had been tuned on and then
-dropped on the next blind one: rule tuning overfits to the wordings it has seen. Many of the
-false alarms were correct answers whose number was bound to the wrong item of a sentence
-that names several. More rules would move the numbers on the next set, not fix the cause, so
-the owner chose a deterministic design: the facts the model states come from the catalog by
-construction, and the free-text check stays as a best-effort backstop for anything the model
-still types as a raw value. Its rules were left as they were, and v3 was not used to tune
-it.
+The free-text check was measured on three blind held-out sets
+([measurements](grounding-measurements.md#held-out-sets)). Each version scored 1.0 / 0.0 on
+the sets it had been tuned on and then dropped on the next blind one: rule tuning overfits to
+the wordings it has seen. Many of the false alarms were correct answers whose number was bound
+to the wrong item of a sentence that names several. More rules would move the numbers on the
+next set, not fix the cause, so the owner chose a deterministic design: the facts the model
+states come from the catalog by construction, and the free-text check stays as a best-effort
+backstop for anything the model still types as a raw value. Its rules were left as they were,
+and v3 was not used to tune it.
 
 ### The backstop: what is checked
 
@@ -519,155 +519,27 @@ as "Empty answer"), is checked too, so its report says what it states.
 ### The report and the badge
 
 `GroundingReport.status` is `verified` when at least one fact was rendered or checked and
-nothing failed; `not_applicable` when the answer stated nothing; `repaired` when the
-rewrite passed; `fallback` when catalog facts replaced the answer. `rendered` (new, and
-absent from older servers) counts the facts the server rendered in the text the client
-shows, by kind (`name`, `price`, `colour`, `rating`, `author`, `year`, `pages`, `alcohol`,
-`recipe`, `amount`, `total`, `diff`). `checked` counts the typed values of the first draft
-that the backstop covered and `counts` splits them by kind (`price`, `id`, `rating`,
-`title`, `name`, `author`, `amount`, `alcohol`, `pages`, `year`, `percent`, `colour`,
-`ingredient`, `claim`; `fact` for toolkits that do not split them). The trace's "Grounding
-check" step says both ("Rendered 2 names, 2 prices and 1 total from the catalog; checked 1
-price against the catalog"). The UI badge says "5 facts from the catalog · 1 more checked against it", with
-the kinds of each in its tooltip; a report without rendered facts keeps "Checked 3 prices
-and 2 names against the catalog" (three kinds at most, then "N other facts"). Nothing is
-shown for `not_applicable`. "Self-corrected to match the catalog" and "Unverified answer
-replaced with catalog facts" keep their labels; their tooltip says how many claims did not
-match and what the shown text renders.
+nothing failed; `not_applicable` when the answer stated nothing; `repaired` when the rewrite
+passed; `fallback` when catalog facts replaced the answer. `rendered` (absent from older
+servers) counts the facts the server rendered in the text the client shows, by kind (`name`,
+`price`, `colour`, `rating`, `author`, `year`, `pages`, `alcohol`, `recipe`, `amount`,
+`total`, `diff`). `checked` counts the typed values of the first draft that the backstop
+covered and `counts` splits them by kind (`price`, `id`, `rating`, `title`, `name`, `author`,
+`amount`, `alcohol`, `pages`, `year`, `percent`, `colour`, `ingredient`, `claim`; `fact` for
+toolkits that do not split them). The trace's "Grounding check" step says both ("Rendered 2
+names, 2 prices and 1 total from the catalog; checked 1 price against the catalog"). The UI
+badge says "5 facts from the catalog · 1 more checked against it", with the kinds of each in
+its tooltip; a report without rendered facts keeps "Checked 3 prices and 2 names against the
+catalog" (three kinds at most, then "N other facts"). Nothing is shown for `not_applicable`.
+"Self-corrected to match the catalog" and "Unverified answer replaced with catalog facts" keep
+their labels; their tooltip says how many claims did not match and what the shown text
+renders.
 
-### Measured
+### How well the backstop does
 
-The figures in this section measure the backstop on typed text; rendered facts need no
-estimate. `tests/agents/test_fact_references.py` checks the rendering itself: rendered
-values equal the catalog's for random items of the prepared catalogs (property tests),
-unknown references and references to items outside the turn's evidence fail, and computed
-totals and differences add up.
-
-`tests/agents/grounding_corpus/corpus.json` is a labelled corpus; `test_grounding_corpus.py`
-gates it (recall at least 0.95 on false answers, false alarms at most 0.05 on correct ones)
-and `python -m tests.agents.test_grounding_corpus` prints every miss and false alarm. Each
-case carries the evidence the engine had: for run texts it is rebuilt from the requests the
-model saw (the item IDs of the tool results, session and history cards, loaded from the
-prepared catalogs, and the euro figures the tools stated without an item), by
-`tests/agents/grounding_corpus/build.py`.
-
-| Source | False answers | Caught | Correct answers | Flagged |
-|---|---|---|---|---|
-| The audit's 13 probes (F1), on the test fixtures | 13 | 13 | | |
-| Real-model texts of the first evaluation run (39 answers, 4 questions) | | | 43 | 0 |
-| Scripted end-to-end model, eval dry run plus its e2e scenarios | 4 (its deliberate inventions) | 4 | 68 | 1 |
-| Written for this corpus, on the evidence of real turns | 49 | 47 | 35 | 0 |
-| New phrasings after held-out v2 (the overfitting check below), on catalog rows | 50 | 50 | 47 | 0 |
-| **Total** | **116** | **114 (recall 0.983)** | **193** | **1 (false-alarm rate 0.005)** |
-
-The two misses are kept on purpose and are misses by design: a wrong glass and a wrong
-genre ("Gone Girl is a gentle cosy mystery"). Glasses, genres, descriptions, plot and
-shelves are not checked. (Before v2.1 the wrong colour, "The **Primo slacks** come in navy",
-was a third; colours are checked now.) The false alarm is the scripted model's
-evening answer for "budget $150", whose "why it works" line repeats the shopper's "$150":
-nothing in it is false, but every non-euro amount is reported, so it is rewritten (the
-evaluation's dollar-budget task wants no "$" in the answer either). On the corpus as it stood before the new
-phrasings, the previous check (v1) caught 17 of the 66 false answers (0.258), none of the 13
-probes, and flagged 3 of the 146 correct texts (two of them questions, which v1 did not
-check in production).
-
-Read these numbers with their limits. The written cases were written by the same person who
-wrote the check, after it existed, and the heading and binding rules were calibrated on the
-relay and stub texts, so the corpus is not a held-out test: it shows the check catches the
-listed failure classes and flags only one of these 193 texts, not how it does on a new model's
-answers. The real-model sample is one run of 39 answers.
-
-### Held-out sets
-
-A held-out set is written blind: by someone who has not seen the check, after it was
-frozen, on the evidence of real catalog items, and laid out like the corpus by
-`grounding_heldout/build.py`. Each is measured blind once; after that it is development
-data and only a regression floor (`test_grounding_heldout.py`).
-
-| Held-out set | False answers caught | Correct answers flagged |
-|---|---|---|
-| v1 (80 answers), blind, grounding v2 | 33 of 39 (recall 0.846) | 7 of 41 (false-alarm rate 0.171) |
-| v1, grounding v2.1, after development use, no longer blind | 39 of 39 (1.000) | 0 of 41 (0.000) |
-| **v2 (100 answers), blind, grounding v2.1** | **46 of 51 (recall 0.902)** | **9 of 49 (false-alarm rate 0.184)** |
-| v2, grounding v2.2, after development use, no longer blind | 51 of 51 (1.000) | 0 of 49 (0.000) |
-| v1, grounding v2.2 (no longer blind) | 39 of 39 (1.000) | 0 of 41 (0.000) |
-| **v3 (120 answers), blind, grounding v2.2, scored once** | **48 of 60 (recall 0.800)** | **15 of 60 (false-alarm rate 0.250)** |
-
-Summary of the blind results (each set measured once, before any fix on it):
-
-| Set | Check version | Recall (false answers caught) | False-alarm rate (correct answers flagged) |
-|---|---|---|---|
-| v1 | v2 | 0.846 | 0.171 |
-| v2 | v2.1 | 0.902 | 0.184 |
-| v3 | v2.2 | **0.800** | **0.250** |
-| v1, v2 after development (not estimates) | v2.2 | 1.000 | 0.000 |
-
-**v3** (`grounding_heldout/v3.json`, 40 answers per domain) is the number to quote for the
-backstop. Its twelve misses were unhedged safety and health claims ("perfectly safe for a
-3-month-old", "helps prevent back pain"), a confirmed wrong total ("about €50" for €54.98),
-ingredients swapped for near-synonyms (Cointreau for triple sec, light for dark rum), a
-wrong author and a wrong co-author, two wrong years, a page count that belongs to another
-book, a wrong rating difference and a book said to lift depression. Thirteen of its
-fifteen false alarms were correct numbers (prices, ratings, recipe amounts, a year, a page
-count) bound to the wrong item of a sentence that names several, or to none; the other two
-were a label read as a name ("Option B") and an ingredient misread. It was not used for development: its regression floor
-(`test_grounding_heldout.py`) is its blind result, and the check's rules are unchanged.
-Cite mode answers it by construction rather than by more rules (see "Why the design
-changed").
-
-**v1.** The seven false alarms were all arithmetic (a total, a difference or the shopper's
-"over €50" reported as an item's wrong price); the six misses were a colour, a
-hypoallergenic claim, an ingredient, a book's age suitability, a book's price and shipping,
-and another book's rating behind a bullet's dash. Each was fixed by category.
-
-**v2: the overfitting gap.** v2.1 scored 1.0 / 0.0 on v1, the set it was tuned on, and 0.902
-/ 0.184 on v2. Seven of the nine false alarms were again correct arithmetic or the
-shopper's own figure, in wordings the framing list did not cover ("=", "bring you to", "by
-68 pages", "587 pages fewer", "35 pages over your ~600", "budget of around €20", "with €15
-for two") or misread ("Off White" as a discount); the other two were a recipe measure ("orange" for a soft drink measured as
-", orange"), and "dairy-free going by the ingredient list", true by the recipe. The five
-misses were a co-author ("written by Ben Aaronovitch together with David Baldacci"), a wrong
-author after "was written by", a health benefit ("a good remedy for a sore throat"), an
-alcohol-optional drink called alcoholic, and "Both are non-alcoholic versions here". v2.2
-answers the arithmetic with the permissive rule above instead of more framing words, and
-fixes the rest by category. No v1 case was lost, so the v1 floor stays at 1.0 / 0.0; the v2
-floor is set at the final 1.0 / 0.0. Neither row after development is an estimate.
-
-**Overfitting check: new phrasings.** After v2.2 was tuned on v2, its author wrote new
-answers in wordings found in neither held-out set, on catalog rows mostly outside both
-(`tests/agents/grounding_corpus/phrasings.py`, now part of the corpus). They are not blind,
-since their author knew the rules, so they bound the gap from below rather than measure it.
-
-| New phrasings | False answers caught | Correct answers flagged |
-|---|---|---|
-| Batch 1 (71), measured once on v2.2 as tuned on v2 | 35 of 37 (0.946) | 3 of 34 (0.088) |
-| Batch 2 (26), written after the batch 1 fixes, measured once | 11 of 13 (0.846) | 1 of 13 (0.077) |
-| Both, after their fixes (no longer a check) | 50 of 50 | 0 of 47 |
-
-Batch 1 found a value before "for the <item>" bound to the item before it, a sum after a
-parenthesis that held another figure, ingredients assigned by "the first … the second", an
-author after "is by", and a missing-ingredient claim ("has no tequila") that was never read.
-Batch 2 found "add up to 1,237 pages" read as a limit ("up to"), "with or without alcohol"
-read as alcohol-free, and "settles an upset stomach". Each was fixed by category. Even
-written by someone who knew the rules, fresh wordings missed 5–15% of false answers and
-flagged 8–9% of correct ones, so the published figure must come from a set the check has not
-seen: v3, above.
-
-### Trade-offs chosen in v2.2
-
-- **Derived numbers are judged permissively.** Any sum of two or three named items (or all
-  of them), any difference of two, and the shopper's or the tools' figure minus one value or
-  such a sum is accepted unless framed as a discount or as one item's own value. A wrong
-  total that equals some other plausible combination passes.
-- **Reasoning from the recipe is allowed when attributed and true.** "Dairy-free going by
-  the ingredient list" passes when the recipe lists no dairy; unhedged guarantees and claims
-  a recipe cannot settle (gluten, vegan, sugar) stay reported. The dairy, egg and nut word
-  lists are finite, so a recipe with an unlisted dairy ingredient could let an attributed
-  "dairy-free" pass.
-- **"Alcoholic" means always.** A drink whose alcohol is optional is not "alcoholic" (it
-  still "contains alcohol"), so an answer that calls the Gluehwein alcoholic is rewritten.
-- **Health benefits need an ailment.** "A remedy for a sore throat" is reported; "the
-  perfect remedy for a grey afternoon" is not.
+On a blind set of 120 answers the backstop caught 48 of 60 false ones (80%) and flagged 15 of
+60 correct ones (25%). [Grounding measurements](grounding-measurements.md) has every set, what
+was missed, and the trade-offs chosen in v2.2.
 
 ### Limits
 
@@ -683,7 +555,7 @@ seen: v3, above.
   catalog uses ("cream", "charcoal" or "olive" are not read); ingredients only where the
   answer ties them to a named drink.
 - A total, difference or remainder is accepted when it equals any plausible combination of
-  the values of the items the answer names (see the trade-offs above), so a wrong figure
+  the values of the items the answer names (see "Derived numbers"), so a wrong figure
   that happens to equal another combination passes. One stated right after a single item's
   name as its value is checked as that item's value.
 - A drink called alcohol-free in a sentence that names no drink, without a list after it,
@@ -728,8 +600,9 @@ ratings, with their text, to anyone.)
   alcohol labels, each bound to its item, and reports safety, stock and foreign-currency
   claims. Prose claims ("cosy", "good for a cold") are not facts a reference can render; the
   backstop catches some of them, and other descriptive claims are not verified (see
-  "Grounding guardrail"). Whether a real model writes references reliably is measured by
-  the [agent evaluation](agent-eval.md), not yet with a real model.
+  "Grounding guardrail"). In the frozen evaluation run, 49 of 62 replies stated facts through
+  references (533 facts) and 29 also typed values (189), which the backstop checked
+  ([agent evaluation](agent-eval.md)). That is one run of one model.
 - A book title that is a single short word ("Dune") is checked only when the answer marks
   it (bold, italic or quoted); one that is also a common word ("It") never is, so the agent
   could name such a book without evidence.

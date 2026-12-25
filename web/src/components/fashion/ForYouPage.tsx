@@ -90,7 +90,7 @@ function HowPicksAreChosen() {
     >
       <div className={styles.explain}>
         <p>
-          Buy again is a strong simple baseline. Personalized ranking learns from earlier purchases;
+          Buy again is a strong simple baseline. Personalised ranking learns from earlier purchases;
           discovery approaches deliberately show only new items.
         </p>
         <dl className={styles.strategyList}>

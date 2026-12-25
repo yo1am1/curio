@@ -10,11 +10,16 @@ export type DetailTarget =
 export interface DetailsApi {
   /** Open an item's dialog; from inside one, the new item stacks (with a way back). */
   open: (target: DetailTarget) => void;
+  /** Drop the dialog because the caller is navigating. It must replace the current history
+   * entry, which is the dialog's. */
+  leave: () => void;
+  /** Close the dialog by going back to the history entry it was opened from. */
   close: () => void;
 }
 
 export const DetailsContext = createContext<DetailsApi>({
   open: () => undefined,
+  leave: () => undefined,
   close: () => undefined,
 });
 

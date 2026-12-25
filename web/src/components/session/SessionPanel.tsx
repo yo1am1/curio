@@ -1,11 +1,12 @@
 import { Columns3, MessageCircle, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useId, type ReactNode } from "react";
+import { Link } from "react-router";
 
 import { productImageUrl } from "../../api/client";
-import { useDemoCustomers } from "../../api/queries";
+import { useDemoCustomers, useServed } from "../../api/queries";
 import type { Domain } from "../../api/types";
-import { DOMAINS, type PolicySetting } from "../../domains/registry";
+import { DOMAINS, landingPath, type PolicySetting } from "../../domains/registry";
 import {
   alcoholLabel,
   coverSources,
@@ -109,6 +110,39 @@ function SavedList({ rows, empty, label }: { rows: Row[]; empty: string; label: 
   );
 }
 
+/** How many items a list holds, linked to the pages that show the list (when served). */
+function Count({
+  label,
+  count,
+  domain,
+  onLeave,
+}: {
+  label: string;
+  count: number;
+  domain: Domain;
+  onLeave?: () => void;
+}) {
+  const served = useServed().get(domain)?.enabled;
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd>
+        {served ? (
+          <Link
+            to={landingPath(domain)}
+            onClick={onLeave}
+            aria-label={`${count} saved: open ${DOMAINS[domain].label}`}
+          >
+            {count}
+          </Link>
+        ) : (
+          count
+        )}
+      </dd>
+    </div>
+  );
+}
+
 function Approvals({ domain }: { domain: Domain }) {
   const policy = useSession((s) => s.policy);
   const { setPolicy } = useSessionActions();
@@ -143,7 +177,7 @@ function Memory({ domain }: { domain: Domain }) {
   return (
     <Section title="Memory">
       {chips.length ? (
-        <ul className={styles.chips} aria-label="Remembered for this session">
+        <ul className={styles.chips} aria-label="Remembered in this browser">
           <AnimatePresence initial={false}>
             {chips.map((chip) => (
               <motion.li
@@ -174,7 +208,8 @@ function Memory({ domain }: { domain: Domain }) {
       )}
       {domain === "cocktails" ? (
         <p className={styles.fine}>
-          Avoided ingredients filter listed recipe ingredients only, not allergens.
+          Curio leaves out recipes that list an ingredient you avoid. It does not check for
+          allergens.
         </p>
       ) : null}
     </Section>
@@ -190,7 +225,7 @@ function ShopperLink() {
   return (
     <div className={styles.field}>
       <label htmlFor={id} className={styles.fieldLabel}>
-        Personalize with a shopping history
+        Personalise with a shopping history
       </label>
       <select
         id={id}
@@ -210,7 +245,7 @@ function ShopperLink() {
           <option value={shopper}>Shopper #{shopper}</option>
         ) : null}
       </select>
-      <p className={styles.fine}>Linked histories unlock “Picks from my shopping history”.</p>
+      <p className={styles.fine}>Curio can then suggest pieces based on that history.</p>
     </div>
   );
 }
@@ -322,18 +357,9 @@ export function SessionPanel({
       {domain === "evening" ? (
         <Section title="Saved">
           <dl className={styles.counts}>
-            <div>
-              <dt>Pieces</dt>
-              <dd>{shortlist.length}</dd>
-            </div>
-            <div>
-              <dt>Books</dt>
-              <dd>{books.length}</dd>
-            </div>
-            <div>
-              <dt>Drinks</dt>
-              <dd>{drinks.length}</dd>
-            </div>
+            <Count label="Pieces" count={shortlist.length} domain="fashion" onLeave={onLeave} />
+            <Count label="Books" count={books.length} domain="books" onLeave={onLeave} />
+            <Count label="Drinks" count={drinks.length} domain="cocktails" onLeave={onLeave} />
           </dl>
           <p className={styles.hint}>{copy.shortlistHint}</p>
         </Section>
