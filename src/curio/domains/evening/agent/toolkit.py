@@ -43,6 +43,7 @@ from curio.domains.evening.agent.tools import (
 )
 from curio.domains.evening.models import EveningAudience, EveningPlan, EveningRequest, EveningTastes
 from curio.domains.evening.planner import EveningError, EveningPlanner
+from curio.domains.evening.themes import and_words
 from curio.domains.fashion.agent.facts import product_facts
 from curio.domains.fashion.catalog import ProductCatalog
 from curio.domains.fashion.currency import foreign_note
@@ -207,8 +208,9 @@ class EveningToolkit(BaseToolkit[EveningItem]):
         step = AgentStep(
             kind="tool",
             name="PlanEvening",
-            summary=f"Planned a {plan.theme.label.lower()} evening: {_and(filled) or 'nothing'}"
-            + (f"; missing {_and([m.part for m in plan.missing])}." if plan.missing else "."),
+            summary=f"Planned a {plan.theme.label.lower()} evening: "
+            + (and_words(filled) or "nothing")
+            + (f"; missing {and_words([m.part for m in plan.missing])}." if plan.missing else "."),
             status="ok" if plan.status == "complete" else "skipped",
             detail={"theme": plan.theme.id, "status": plan.status, "why": plan.why},
         )
@@ -289,16 +291,16 @@ class EveningToolkit(BaseToolkit[EveningItem]):
             noun = "piece" if len(products) == 1 else "pieces"
             parts.append(f"{len(products)} {noun} to the shortlist")
         if books:
-            parts.append(f"{_and([b.title for b in books])} to the reading list")
+            parts.append(f"{and_words([b.title for b in books])} to the reading list")
         if drinks:
-            parts.append(f"{_and([c.name for c in drinks])} to the saved cocktails")
+            parts.append(f"{and_words([c.name for c in drinks])} to the saved cocktails")
         verb = "Would save" if dry_run else "Saved"
         effect = EveningEffect(
             product_ids=[p.product_id for p in products],
             book_ids=[b.book_id for b in books],
             drink_ids=[c.drink_id for c in drinks],
         )
-        return effect, [*products, *books, *drinks], f"{verb} {_and(parts)}."
+        return effect, [*products, *books, *drinks], f"{verb} {and_words(parts)}."
 
     def vet_proposal(self, turn: Turn[EveningItem], action: BaseModel) -> None:
         """A save names only parts of the current plan (this turn's, else the client's)."""
@@ -315,7 +317,7 @@ class EveningToolkit(BaseToolkit[EveningItem]):
         stray += [f"drink #{i}" for i in action.drink_ids if i not in drinks]
         if stray:
             raise ToolError(
-                f"Only the current evening plan's parts can be saved; {_and(stray)} "
+                f"Only the current evening plan's parts can be saved; {and_words(stray)} "
                 f"{'is' if len(stray) == 1 else 'are'} not in it. Pass the plan's IDs."
             )
 
@@ -424,7 +426,7 @@ class EveningToolkit(BaseToolkit[EveningItem]):
             parts.append(f"remembered tastes (applied automatically): {applied}")
         served = self._planner.parts
         if len(served) < 3:
-            parts.append(f"this server plans only the {_and(served) or 'nothing'}")
+            parts.append(f"this server plans only the {and_words(served) or 'nothing'}")
         if context.evening is not None:
             current = self._planner.restore(context.evening, _tastes(context))
             turn.extras[CURRENT_EVENING] = current
@@ -575,13 +577,6 @@ def _part_steps(plan: EveningPlan) -> Iterator[AgentStep]:
             status="skipped",
             detail={"missing": gap.part},
         )
-
-
-def _and(items: Sequence[str]) -> str:
-    items = list(items)
-    if len(items) <= 1:
-        return "".join(items)
-    return ", ".join(items[:-1]) + " and " + items[-1]
 
 
 def _product_words(products: ProductCatalog | None) -> list[str]:

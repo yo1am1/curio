@@ -608,14 +608,15 @@ class ThemeMatch:
         if self.source == "mood" and self.words:
             return f"you asked for a {self.words[0].lower()} mood"
         if self.source == "guard" and self.guard is not None:
-            said = _and_words(self.words[:2])
+            said = and_words(self.words[:2])
             return f"{GUARD_LABELS[self.guard]} (you mentioned {said})"
         if not self.words:
             return "the occasion names no theme"
-        return f"you mentioned {_and_words(self.words[:3])}"
+        return f"you mentioned {and_words(self.words[:3])}"
 
 
-def _and_words(words: Sequence[str]) -> str:
+def and_words(words: Sequence[str]) -> str:
+    """The words as a list in a sentence ("a, b and c")."""
     words = list(words)
     return ", ".join(words[:-1]) + " and " + words[-1] if len(words) > 1 else "".join(words)
 
@@ -646,29 +647,137 @@ _NEGATED_AFTER = re.compile(
 )
 NEGATION_WINDOW = 24
 
-# Words that ask for an alcohol-free evening, and those that make one alcohol-free for
-# safety (a pregnancy, a driver). They decide the drink only (`planner.alcohol_free_in`):
-# they never choose or change the theme, nor count as a guard (`drink_words_removed`).
-ALCOHOL_FREE_WORDS = re.compile(
-    r"(?<![\w'])(alcohol[- ]free|no alcohol|non[- ]alcoholic|sober|mocktails?|"
-    r"dry january|without alcohol|teetotal|teetotaller|booze[- ]free|zero[- ]proof)(?![\w'])",
-    re.IGNORECASE,
+# "I don't drink", "she isn't drinking", but not "I don't drink much" or "don't drink coffee":
+# one drink ruled out (unless alcohol is too), or a habit, is no request.
+_ONE_DRINK = (
+    r"(?:(?:red|white|sparkling|any|hot|strong|black)\s+)?(?:wine|beer|cider|gin|vodka|rum|"
+    r"whiske?y|scotch|bourbon|tequila|brandy|champagne|prosecco|coffee|espresso|tea|caffeine|"
+    r"milk|soda|juice|water)"
 )
+_NOT_DRINKING = (
+    r"(?:(?:don't|dont|do not|doesn't|doesnt|does not|can't|cant|cannot|can not|never|"
+    r"mustn't|must not|shouldn't|should not|not allowed to)\s+drink|"
+    r"(?:not|isn't|isnt|aren't|arent|no longer|stopped|quit|given up|gave up)\s+drinking)"
+    rf"(?!\s+(?:much|a lot|a ton|too much|that much|enough|often|{_ONE_DRINK})\b"
+    r"(?![^.;!?]*\balcohol\b))|non-?drinkers?"
+)
+# Words that ask for an alcohol-free evening, and those that make one alcohol-free for
+# safety (a pregnancy, breastfeeding, recovery, a driver, anyone under 18). They decide the
+# drink only (`planner.alcohol_free_in`): they never choose or change the theme, nor count as
+# a guard (`drink_words_removed`).
+_ALCOHOL_FREE = (
+    r"alcohol[- ]free|no alcohol|non[- ]alcoholic|sober|mocktails?|dry january|without alcohol|"
+    rf"teetotal|teetotaller|booze[- ]free|zero[- ]proof|{_NOT_DRINKING}"
+)
+ALCOHOL_FREE_WORDS = re.compile(rf"(?<![\w'])({_ALCOHOL_FREE})(?![\w'])", re.IGNORECASE)
 _EXPECTING = r"expecting(?!\s+(?:guests|friends|company|people|visitors|rain|snow|a crowd))"
 _DRIVER = (
     r"designated drivers?|driving|(?:i'm|i am|i'll be|i will be) the driver|"
     r"(?:i'll|i will|i have to|i need to|i've got to|i must|i'm going to|i am going to) drive"
 )
-SAFETY_WORDS = re.compile(
-    rf"(?<![\w'])(pregnant|pregnancy|{_EXPECTING}|baby shower|{_DRIVER})(?![\w'])",
-    re.IGNORECASE,
+# Where a clause ends or goes on without an object: "I'm nursing, so no wine" is about a baby,
+# "I'm nursing a cold" is not.
+_CLAUSE_END = r"(?=\s*(?:$|[.,;!?)](?!\d)|(?:and|so|but|now|today|tonight|next|this)\b))"
+_NURSING = (
+    r"breast[- ]?feed(?:s|ing)?|nursing (?:mothers?|mums?|moms?)|"
+    r"nursing (?:(?:my|our|her|a|the) )?(?:newborn|baby|infant|twins)|"
+    rf"(?:i'm|i am|she's|she is|still) nursing{_CLAUSE_END}"
 )
-# The same words without "baby shower", which is an occasion (playful, with family) as well
-# as a reason to keep the drink alcohol-free.
-_DRINK_ONLY = re.compile(
-    r"(?<![\w'])(?:alcohol[- ]free|no alcohol|non[- ]alcoholic|sober|"
-    r"mocktails?|dry january|without alcohol|teetotal|teetotaller|booze[- ]free|zero[- ]proof|"
-    rf"pregnant|pregnancy|{_EXPECTING}|{_DRIVER})(?![\w'])",
+_RECOVERY = (
+    r"recovering (?:alcoholics?|addicts?)|recovering from (?:alcoholism|addiction)|"
+    r"(?:former|ex)[- ]alcoholics?|alcoholism|alcoholics anonymous|"
+    rf"(?:an|recovered) alcoholic{_CLAUSE_END}|"
+    # "in recovery from knee surgery" is not about alcohol.
+    r"in recovery(?!\s+(?:mode|from (?!alcohol|addiction|drink|drugs)))"
+)
+# An age from 1 to 17, in digits or words.
+_MINOR_DIGITS = r"(?:1[0-7]|[1-9])"
+# After "I'm 16": what makes the number a count, a time or a measure ("I'm 5 minutes away").
+_NOT_AN_AGE = (
+    r"(?!\d|[.,:]\d|\s*(?:%|€|£|\$|years?|yrs?|months?|weeks?|days?|hours?|hrs?|min(?:ute)?s?|"
+    r"seconds?|am|pm|o'clock|km|kms|miles?|blocks?|stops?|doors?|feet|foot|ft|cm|kg|stone|"
+    r"pounds?|euros?|dollars?|points?|drinks?|people|guests|of|out|for|times)(?!\w))"
+)
+_MINOR = (
+    rf"(?:{_MINOR_DIGITS}|"
+    r"one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|"
+    r"fourteen|fifteen|sixteen|seventeen)"
+)
+_MINOR_ORDINAL = (
+    r"(?:1st|2nd|3rd|[4-9]th|1[0-7]th|first|second|third|fourth|fifth|sixth|seventh|eighth|"
+    r"ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth)"
+)
+_CHILD = r"(?:my|our|his|her|their|the) (?:[\w']+ )?(?:son|daughter|niece|nephew|brother|sister)"
+# "16 year old", "8-year-olds", "5yo", "aged 14", "turning 16", "I'm 16", "my son is 12". The
+# ages of whiskies, dogs and marriages are taken out first (`_AGED_THING`).
+_MINOR_AGE = (
+    rf"{_MINOR}(?:\s*(?:-|to|and|or)\s*\d{{1,2}})?[\s-]*"
+    r"(?:(?:years?|yrs?)[\s-]*olds?|y/?o)(?:'s)?|"
+    rf"(?:(?<!ice )(?:aged?|ages) (?:of )?|under the age of ){_MINOR}"
+    r"(?!\s*(?:years?|yrs?|months?)\b(?! old))|"
+    rf"(?:turn(?:s|ed|ing)?|(?:i'm|i am|he's|he is|she's|she is|who's|who is|{_CHILD} is|"
+    rf"(?:we're|we are|they're|they are) (?:both|all))(?: (?:only|just|almost|nearly))?) "
+    rf"(?:{_MINOR}{_CLAUSE_END}|{_MINOR_DIGITS}{_NOT_AN_AGE})|"
+    rf"{_CHILD}(?:, | \(){_MINOR}{_CLAUSE_END}"
+)
+_UNDERAGE = (
+    r"under-?\s?age|(?:too young|not old enough) to drink|"
+    r"under (?:the )?(?:legal )?drinking age|(?:not|isn't|aren't) (?:18|21) yet|"
+    r"under(?:[- ]?18s?| the age of 18)(?!\s*(?:€|£|\$|%|°|euros?|eur|pounds?|dollars?|degrees|"
+    r"people|guests|minutes))"
+)
+_MINORS = (
+    r"(?:pre-?)?teen(?:s|aged?|agers?)?(?:'s?)?(?!\s+(?:years|mutant)\b)|tweens?|"
+    r"(?:high|middle|elementary|primary|secondary)[- ]schoolers?|"
+    r"school(?:children|kids|girls?|boys?)|"
+    r"(?:high|middle|elementary|primary|secondary) school (?:students?|pupils?|kids)"
+)
+# Occasions of minors also name the evening ("birthday", "party"), so themes still read them.
+_SCHOOL_EVENT = r"(?:graduation|prom|dance|disco|party|formal|leavers)"
+_NOT_A_PERSON = "".join(
+    rf"(?<!{owner}'s )"
+    for owner in ("company", "firm", "shop", "bar", "pub", "brewery", "club", "dog", "cat")
+)
+_MINOR_OCCASION = (
+    rf"{_NOT_A_PERSON}{_MINOR_ORDINAL} (?:birthday|bday|b-day)|sweet (?:sixteen|16)|"
+    rf"(?:high|middle|elementary|primary|secondary) school {_SCHOOL_EVENT}(?!\s+reunion)|"
+    r"prom(?: night)?(?![- ]themed)|quincea[nñ]era"
+)
+_SAFETY = (
+    rf"pregnant|pregnancy|{_EXPECTING}|{_NURSING}|{_RECOVERY}|{_DRIVER}|"
+    rf"{_MINOR_AGE}|{_UNDERAGE}|{_MINORS}"
+)
+SAFETY_WORDS = re.compile(
+    rf"(?<![\w'])(baby shower|{_MINOR_OCCASION}|{_SAFETY})(?![\w'])", re.IGNORECASE
+)
+# The same words without the occasions ("baby shower", "16th birthday"), which name an evening
+# as well as a reason to keep the drink alcohol-free.
+_DRINK_ONLY = re.compile(rf"(?<![\w'])(?:{_ALCOHOL_FREE}|{_SAFETY})(?![\w'])", re.IGNORECASE)
+_AGE_SAID = re.compile(rf"(?<![\w']){_MINOR}(?!\d|teen)", re.IGNORECASE)
+_OWN_SUBJECT = re.compile(r"(?:i|he|she)(?:'| )", re.IGNORECASE)
+_MINOR_AGE_ONLY = re.compile(_MINOR_AGE, re.IGNORECASE)
+# The age of a thing, never of a guest: "18 year old whisky", "a 12-year-old Macallan", "rum
+# aged 12 years", "our 10 year old dog", "the Scotch is 16 years old".
+_AGED_DRINK = (
+    r"(?:whiske?y|whiskies|scotch|bourbon|rye|rum|malt|brandy|cognac|armagnac|calvados|tequila|"
+    r"mezcal|port|sherry|madeira|wine|champagne|macallan|lagavulin|talisker|ardbeg|laphroaig|"
+    r"bowmore|oban|balvenie|springbank|yamazaki|hibiki|redbreast|glen(?:fiddich|livet|morangie|dronach|farclas)|"
+    r"highland park)"
+)
+_THING = (
+    rf"(?:{_AGED_DRINK}|cheddar|cheese|balsamic|dog|puppy|cat|kitten|marriage|relationship|"
+    r"friendship|tradition|company|business)"
+)
+_THING_WORD = (
+    r"(?:single|double|blended|islay|speyside|highland|japanese|irish|scottish|scotch|bottle of|"
+    r"glass of|aged|dark|tawny|peated|cask|strength|vintage|rescue)"
+)
+_YEARS = r"\d{1,3}(?:\s*(?:-|to|or)\s*\d{1,3})?[\s-]*(?:years?|yrs?)"
+_AGED_THING = re.compile(
+    rf"(?<![\w']){_YEARS}[\s-]*olds?\s+(?:{_THING_WORD}\s+){{0,2}}{_THING}s?"
+    r"(?![\w-]|\s+(?:lovers?|fans?))|"
+    rf"(?<![\w']){_THING}(?:,?\s+(?:is|was|that's|that is|which is|aged))+\s+{_YEARS}"
+    rf"(?:[\s-]*old)?(?!\w)|(?<![\w']){_AGED_DRINK}\s+aged\s+\d{{1,3}}(?!\w)",
     re.IGNORECASE,
 )
 # Where the car goes is not the evening's mood or a work occasion: "driving us home",
@@ -690,6 +799,30 @@ def drink_words_removed(text: str) -> str:
     text = text.replace("\u2019", "'")
     text = _DRIVE_HOME.sub(lambda m: f"{_GAP}{m.group(2).strip()}{_GAP}", text)
     return _DRINK_ONLY.sub(_GAP, text)
+
+
+def safety_words(text: str) -> tuple[str, ...]:
+    """What `text` says that makes an evening alcohol-free for safety, as a reason names it:
+    "pregnant", "16th birthday", "a 16-year-old" (for "I'm 16" and "my 16 year old")."""
+    text = _AGED_THING.sub(_GAP, text.replace("\u2019", "'"))
+    return tuple(
+        dict.fromkeys(
+            _said(m.group(1))
+            for m in SAFETY_WORDS.finditer(text)
+            # "Don't worry, I'm 16" negates the worry, not the age.
+            if _OWN_SUBJECT.match(m.group(1)) or not negated(text, m.start(), m.end())
+        )
+    )
+
+
+def _said(words: str) -> str:
+    words = words.lower()
+    if _MINOR_AGE_ONLY.fullmatch(words) and (age := _AGE_SAID.search(words)):
+        article = "an" if age[0] in ("8", "11", "eight", "eleven") else "a"
+        return f"{article} {age[0]}-year-old"
+    if words.endswith(" nursing"):
+        return "nursing"
+    return words.removesuffix("'s").rstrip("'")
 
 
 def negated(text: str, start: int, end: int) -> bool:
@@ -760,7 +893,3 @@ def detect_theme(occasion: str, mood: str | None = None) -> ThemeMatch:
     if guard is not None:
         return ThemeMatch(THEMES_BY_ID[GUARD_FALLBACK[guard]], guard_words, "guard", guard)
     return ThemeMatch(DEFAULT_THEME, (), "default")
-
-
-def theme_ids() -> Sequence[str]:
-    return [theme.id for theme in THEMES]
