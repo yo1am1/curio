@@ -2,9 +2,12 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { createAppStores } from "../../state/stores";
 import { cocktail, product } from "../../test/fixtures";
 import { renderApp } from "../../test/render";
+import { BookSearchPage } from "../books/BookSearchPage";
 import { CocktailSearchPage } from "../cocktails/CocktailSearchPage";
+import { PantryPage } from "../cocktails/PantryPage";
 import { DiscoverPage } from "../fashion/DiscoverPage";
 
 afterEach(() => {
@@ -63,6 +66,105 @@ describe("Cocktail search", () => {
       exclude_ingredients: [],
       top_k: 12,
     });
+  });
+});
+
+const hits = (count: number) =>
+  Array.from({ length: count }, (_, i) => ({ cocktail: cocktail(i + 1), score: 1, reasons: [] }));
+
+/** The results' own live region (the skeleton and the empty state are others). */
+const announced = () =>
+  screen.getAllByRole("status").find((node) => node.tagName === "P")?.textContent;
+
+async function search(text: string) {
+  await userEvent.clear(screen.getByLabelText(/^Describe a/));
+  await userEvent.type(screen.getByLabelText(/^Describe a/), `${text}{Enter}`);
+}
+
+describe("Results", () => {
+  it("announces the count from a live region that was there before the search", async () => {
+    api({ "/cocktails/search": hits(3) });
+    renderApp(<CocktailSearchPage />);
+    const region = screen.getAllByRole("status").find((node) => node.tagName === "P");
+    expect(region).toBeEmptyDOMElement();
+    await search("gin");
+    await waitFor(() => {
+      expect(region).toHaveTextContent("3 drinks");
+    });
+    expect(region).toBeInTheDocument();
+  });
+
+  it("announces that nothing was found", async () => {
+    api({ "/cocktails/search": [] });
+    renderApp(<CocktailSearchPage />);
+    await search("margarta");
+    await waitFor(() => {
+      expect(announced()).toBe("No drinks found.");
+    });
+  });
+
+  it("says Top N when the list is as long as the search asked for", async () => {
+    api({ "/cocktails/search": hits(12) });
+    renderApp(<CocktailSearchPage />);
+    await search("gin");
+    const results = await screen.findByRole("region", { name: "Matching drinks" });
+    expect(await within(results).findByText("Top 12 drinks")).toBeInTheDocument();
+  });
+});
+
+describe("Empty searches", () => {
+  it("suggests checking the spelling when only text was searched", async () => {
+    api({ "/cocktails/search": [], "/books/search": [] });
+    const { unmount } = renderApp(<CocktailSearchPage />);
+    await search("margarta");
+    expect(await screen.findByText(/No drink matches “margarta”\. Check the/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "Alcoholic" }));
+    expect(await screen.findByText(/Try fewer filters/)).toBeInTheDocument();
+    unmount();
+    renderApp(<BookSearchPage />);
+    await search("hary poter");
+    expect(await screen.findByText(/No book matches “hary poter”\. Check/)).toBeInTheDocument();
+  });
+
+  it("names the remembered alcohol-free taste as the cause", async () => {
+    api({ "/cocktails/search": [] });
+    const stores = createAppStores(localStorage, sessionStorage);
+    stores.session.set((s) => ({
+      ...s,
+      cocktailPreferences: { ...s.cocktailPreferences, alcohol_free: true },
+    }));
+    renderApp(<CocktailSearchPage />, stores);
+    await userEvent.click(screen.getByRole("button", { name: "Margarita" }));
+    expect(await screen.findByText(/because Curio remembers that/)).toBeInTheDocument();
+  });
+
+  it("says the catalog is searched in English when it cannot read the text", async () => {
+    api({ "/cocktails/search": [], "/books/search": [] });
+    const { unmount } = renderApp(<CocktailSearchPage />);
+    await search("мохито");
+    expect(await screen.findByText(/searched in English/)).toBeInTheDocument();
+    unmount();
+    renderApp(<BookSearchPage />);
+    await search("百年の孤独");
+    expect(await screen.findByText(/searched in English/)).toBeInTheDocument();
+  });
+});
+
+describe("Option lists that fail to load", () => {
+  it("shows the error with a retry instead of 'No matches'", async () => {
+    const routes: Record<string, unknown> = {};
+    api(routes);
+    renderApp(<PantryPage />);
+    const alert = await screen.findByRole("alert");
+    await userEvent.type(screen.getByRole("combobox"), "gin");
+    expect(screen.queryByText(/No matches for/)).not.toBeInTheDocument();
+    routes["/cocktails/ingredients"] = ["Gin"];
+    await userEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+    await userEvent.type(screen.getByRole("combobox"), "gin");
+    expect(await screen.findByRole("option", { name: "Gin" })).toBeInTheDocument();
   });
 });
 

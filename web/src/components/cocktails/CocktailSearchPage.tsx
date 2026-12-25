@@ -6,21 +6,23 @@ import {
   useCocktailSearch,
 } from "../../api/queries";
 import type { AlcoholFilter as Alcohol } from "../../api/types";
-import { LIMITS, cocktailSearchBody } from "../../domains/requests";
+import { LIMITS, TOP_K, cocktailSearchBody } from "../../domains/requests";
 import { isStringList, isStringOrNull, usePageState } from "../../state/pageState";
 import { useSession } from "../../state/stores";
 import { Button } from "../../ui/Button";
 import { Combobox } from "../../ui/Combobox";
+import { ErrorMessage } from "../../ui/StateMessage";
 import { Field, Select, TextInput } from "../../ui/Field";
 import { CocktailCard, ItemGrid } from "../cards/ItemCards";
 import browse from "../browse/Browse.module.css";
 import { Examples } from "../browse/Examples";
 import { Results } from "../browse/Results";
+import { ENGLISH_ONLY, isReadable } from "../browse/empty";
 import { PageHeader } from "../shell/PageHeader";
 import { AlcoholFilter } from "./AlcoholFilter";
 import styles from "./Cocktails.module.css";
 import { TastesNote } from "./TastesNote";
-import { isAlcohol, useCocktailIntro } from "./filters";
+import { REMEMBERED_ALCOHOL_FREE, isAlcohol, useCocktailIntro } from "./filters";
 
 const EXAMPLES = ["Margarita", "Something with rum and lime", "Creamy coffee"];
 /** Recipe search: a description, must-include ingredients, alcohol and category. */
@@ -40,6 +42,15 @@ export function CocktailSearchPage() {
   );
   const body = cocktailSearchBody({ query, ingredients: required, alcohol, category }, tastes);
   const results = useCocktailSearch(body);
+  const text = query.trim();
+  const textOnly = !!text && !required.length && alcohol === "any" && !category;
+  const empty = !isReadable(text)
+    ? ENGLISH_ONLY
+    : tastes.alcohol_free && alcohol === "any"
+      ? REMEMBERED_ALCOHOL_FREE
+      : textOnly
+        ? `No drink matches “${text}”. Check the spelling or try an ingredient.`
+        : "No matching drinks. Try fewer filters or another description.";
 
   return (
     <div className={browse.page}>
@@ -76,6 +87,14 @@ export function CocktailSearchPage() {
             Find drinks
           </Button>
         </div>
+        {ingredients.error ? (
+          <ErrorMessage
+            error={ingredients.error}
+            retry={() => {
+              void ingredients.refetch();
+            }}
+          />
+        ) : null}
         <div className={styles.filters}>
           <Combobox
             label="Must include"
@@ -122,7 +141,8 @@ export function CocktailSearchPage() {
         kind="cocktail"
         noun="drink"
         idle="Describe a drink, pick an ingredient or a category, or try an example."
-        empty="No matching drinks. Try fewer ingredients or another category."
+        limit={TOP_K.drinks}
+        empty={empty}
       >
         {(hits) => (
           <ItemGrid label="Matching drinks" kind="cocktail">

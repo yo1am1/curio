@@ -301,7 +301,9 @@ export function Combobox<T extends string | number>({
                 })}
                 {shown.length === 0 ? (
                   <li className={styles.none} role="presentation">
-                    No matches for “{query.trim()}”.
+                    {options.length
+                      ? `No matches for “${query.trim()}”.`
+                      : "The list has not loaded."}
                   </li>
                 ) : null}
               </ul>
@@ -321,7 +323,7 @@ export function Combobox<T extends string | number>({
         </p>
       ) : null}
       <span className="visually-hidden" aria-live="polite">
-        {open && query ? `${String(matches.length)} matches` : ""}
+        {open && query && options.length ? `${String(matches.length)} matches` : ""}
       </span>
     </div>
   );

@@ -11,7 +11,7 @@ import { Photo } from "../../ui/Photo";
 import { AlcoholBadge } from "../cards/ItemCards";
 import { useDetails } from "./DetailsContext";
 import styles from "./Details.module.css";
-import { DetailError, DetailSkeleton } from "./states";
+import { DetailError, DetailSkeleton, ListError } from "./states";
 import { useAskCurio } from "./useAskCurio";
 
 export function CocktailDetails({ id, onTitle }: { id: number; onTitle: (title: string) => void }) {
@@ -33,11 +33,12 @@ export function CocktailDetails({ id, onTitle }: { id: number; onTitle: (title: 
           <Photo sources={[drinkPhoto(cocktail)]} alt={cocktail.name} ratio="1" fit="cover" />
         </div>
         <div className={styles.info}>
-          <p className={styles.kicker}>{cocktail.category}</p>
           <h2 className={styles.name}>{cocktail.name}</h2>
           <div className={styles.chips}>
             <AlcoholBadge cocktail={cocktail} />
-            <span className={styles.facts}>Served in a {cocktail.glass.toLowerCase()}</span>
+            <span className={styles.facts}>
+              {cocktail.category} · Served in a {cocktail.glass.toLowerCase()}
+            </span>
           </div>
           <h3 className={styles.sectionTitle}>Ingredients</h3>
           <ul className={styles.ingredients}>
@@ -54,9 +55,10 @@ export function CocktailDetails({ id, onTitle }: { id: number; onTitle: (title: 
             <Button
               variant={saved ? "secondary" : "primary"}
               icon={<Heart fill={saved ? "currentColor" : "none"} />}
-              disabled={saved}
+              className={saved ? styles.saved : undefined}
+              aria-disabled={saved}
               onClick={() => {
-                saveCocktail(cocktail);
+                if (!saved) saveCocktail(cocktail);
               }}
               data-autofocus
             >
@@ -82,7 +84,7 @@ export function CocktailDetails({ id, onTitle }: { id: number; onTitle: (title: 
 }
 
 function SimilarDrinks({ id }: { id: number }) {
-  const { data, isPending } = useSimilarCocktails(id);
+  const { data, isPending, isError, refetch } = useSimilarCocktails(id);
   const details = useDetails();
   return (
     <section className={styles.section} aria-labelledby={`similar-${id}`}>
@@ -90,8 +92,15 @@ function SimilarDrinks({ id }: { id: number }) {
         Similar drinks
       </h3>
       {isPending ? <div className={styles.skeleton} style={{ height: "8rem" }} /> : null}
-      {!isPending && !data?.length ? (
-        <p className={styles.empty}>No similar drinks are available yet.</p>
+      {isError ? (
+        <ListError
+          retry={() => {
+            void refetch();
+          }}
+        />
+      ) : null}
+      {data?.length === 0 ? (
+        <p className={styles.empty}>No similar drinks in the catalog.</p>
       ) : null}
       {data?.length ? (
         <ul className={styles.related}>

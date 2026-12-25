@@ -111,6 +111,7 @@ function DescriptionSearch() {
         kind="product"
         noun="piece"
         idle="Describe a piece, or try an example, to search the catalog's photos."
+        limit={TOP_K.pieces}
         empty="No matching products. Try another description or section."
       >
         {(hits) => (
@@ -311,6 +312,7 @@ function PhotoSearch() {
             enabled
             kind="product"
             noun="piece"
+            limit={TOP_K.pieces}
             empty="No similar pieces were found for this photo."
           >
             {(hits) => (

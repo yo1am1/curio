@@ -12,7 +12,7 @@ import { Shimmer } from "../../ui/Skeleton";
 import { useWidth } from "../../ui/useWidth";
 import browse from "../browse/Browse.module.css";
 import { PageHeader } from "../shell/PageHeader";
-import { type QualityRow, qualityRows } from "./quality";
+import { type QualityRow, qualityRows, repeatLimitation } from "./quality";
 import styles from "./Quality.module.css";
 
 /** A round tick step (1, 2 or 5 × a power of ten) near `raw`. */
@@ -150,7 +150,7 @@ function MapChart({
                   <strong>{row.name}</strong>
                   <span>MAP@12 {map4(row.map)}</span>
                   <span>
-                    Hit rate {pct(row.hitRate)} · Recall {pct(row.recall)}
+                    Hit rate {pct(row.hitRate)} · Recall@12 {pct(row.recall)}
                   </span>
                   {row.vsBaseline !== null ? (
                     <span>{row.vsBaseline.toFixed(2)}× the baseline</span>
@@ -189,6 +189,7 @@ function Report({ evaluation }: { evaluation: Evaluation }) {
   const best = rows[0];
   const gain = evaluation.learned_vs_repeat;
   const index = evaluation.content_index;
+  const limitation = repeatLimitation(evaluation);
   if (!best) {
     return <StateMessage>No evaluated strategies are available yet.</StateMessage>;
   }
@@ -203,23 +204,28 @@ function Report({ evaluation }: { evaluation: Evaluation }) {
         {evaluation.top_k ? ` · ${String(evaluation.top_k)} recommendations each` : ""}
       </p>
       <p className={browse.caption}>
-        Prepared catalog and customer selection may favor every strategy; these are sample-level
-        results, not population or leaderboard estimates.
+        The customers and products were selected for this project, which may favour every strategy.
+        These results describe this sample only.
+      </p>
+      <p className={browse.caption}>
+        Hit rate: customers with at least one matching recommendation. Recall@12: average share of
+        each customer&apos;s purchased items recovered. MAP@12 measures ranking quality, not a
+        probability of buying.
       </p>
       <section className={styles.best} aria-labelledby="best-title">
-        <p className={styles.kicker}>Highest full-holdout MAP in this measured sample</p>
+        <p className={styles.kicker}>Best MAP@12 in this sample</p>
         <h2 id="best-title" className={styles.bestName}>
           {best.name}
         </h2>
         <dl className={styles.metrics}>
-          <Metric label="Customers reached" value={pct(best.hitRate)} />
-          <Metric label="Purchased items recovered" value={pct(best.recall)} />
-          <Metric label="Ranking quality · MAP@12" value={map4(best.map)} />
+          <Metric label="MAP@12" value={map4(best.map)} />
+          <Metric label="Hit rate" value={pct(best.hitRate)} />
+          <Metric label="Recall@12" value={pct(best.recall)} />
         </dl>
         {gain ? (
           <p className={browse.caption}>
-            Observed MAP gain vs buy-again: {signed(gain.mean_delta)}. 95% paired-customer interval:{" "}
-            {signed(gain.lower_95)} to {signed(gain.upper_95)}.{" "}
+            Observed MAP@12 gain vs buy-again: {signed(gain.mean_delta)}. 95% paired-customer
+            interval: {signed(gain.lower_95)} to {signed(gain.upper_95)}.{" "}
             {gain.lower_95 <= 0 && gain.upper_95 >= 0
               ? "The interval includes zero; the single-week advantage remains uncertain."
               : "Interval covers selected-customer uncertainty only."}
@@ -262,11 +268,6 @@ function Report({ evaluation }: { evaluation: Evaluation }) {
           </tbody>
         </table>
       </div>
-      <p className={browse.caption}>
-        Hit rate: customers with at least one matching recommendation. Recall: average share of each
-        customer&apos;s purchased items recovered. MAP@12 measures ranking quality, not a
-        probability of buying.
-      </p>
       {index == null ? (
         <p className={browse.caption}>
           Content-based results are missing: the evaluation ran without an image index.
@@ -293,11 +294,7 @@ function Report({ evaluation }: { evaluation: Evaluation }) {
             Novel-item metrics use the original ranked lists and are diagnostic. A repeat strategy
             and a discovery strategy solve different tasks.
           </p>
-          {evaluation.repeat_purchase_limitation ? (
-            <pre className={styles.json}>
-              {JSON.stringify(evaluation.repeat_purchase_limitation, null, 2)}
-            </pre>
-          ) : null}
+          {limitation ? <p>{limitation}</p> : null}
         </div>
       </Disclosure>
     </>

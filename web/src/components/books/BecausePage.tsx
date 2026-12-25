@@ -1,10 +1,11 @@
 import { useMemo } from "react";
 
 import { useBecause, useBookIndex } from "../../api/queries";
-import { LIMITS, becauseBody } from "../../domains/requests";
+import { LIMITS, TOP_K, becauseBody } from "../../domains/requests";
 import { isNumberList, usePageState } from "../../state/pageState";
 import { useSession, useStores } from "../../state/stores";
 import { Combobox } from "../../ui/Combobox";
+import { ErrorMessage } from "../../ui/StateMessage";
 import { BookCard, ItemGrid } from "../cards/ItemCards";
 import browse from "../browse/Browse.module.css";
 import { Results } from "../browse/Results";
@@ -52,6 +53,14 @@ export function BecausePage() {
             million real ratings.
           </p>
         </div>
+        {index.error ? (
+          <ErrorMessage
+            error={index.error}
+            retry={() => {
+              void index.refetch();
+            }}
+          />
+        ) : null}
         <Combobox<number>
           label="Books you loved"
           options={options}
@@ -72,7 +81,8 @@ export function BecausePage() {
         kind="book"
         noun="book"
         idle="Add at least one book you loved, or save books to your reading list first."
-        empty="No shared readers yet. Try another book you loved."
+        limit={TOP_K.books}
+        empty="No recommendations for these books. Try adding another book you loved."
       >
         {(hits) => (
           <ItemGrid label="Readers like you also loved" kind="book">

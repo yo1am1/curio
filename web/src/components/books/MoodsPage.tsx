@@ -1,10 +1,11 @@
 import { useBookGenres, useBookMoods, useBookSearch } from "../../api/queries";
-import { browseBody } from "../../domains/requests";
+import { TOP_K, browseBody } from "../../domains/requests";
 import { isStringOrNull, usePageState } from "../../state/pageState";
 import { useSession } from "../../state/stores";
 import { Field, Select } from "../../ui/Field";
 import { Segmented } from "../../ui/Segmented";
 import { Shimmer } from "../../ui/Skeleton";
+import { ErrorMessage } from "../../ui/StateMessage";
 import { BookCard, ItemGrid } from "../cards/ItemCards";
 import browse from "../browse/Browse.module.css";
 import { Results } from "../browse/Results";
@@ -39,10 +40,17 @@ export function MoodsPage() {
         </div>
         {moods.isPending ? (
           <Shimmer height="2.6rem" />
+        ) : moods.error ? (
+          <ErrorMessage
+            error={moods.error}
+            retry={() => {
+              void moods.refetch();
+            }}
+          />
         ) : (
           <Segmented
             label="Mood"
-            options={(moods.data ?? []).map((name) => ({ value: name, label: name }))}
+            options={moods.data.map((name) => ({ value: name, label: name }))}
             value={mood}
             allowNone
             wrap
@@ -80,7 +88,12 @@ export function MoodsPage() {
         kind="book"
         noun="book"
         idle="Pick a mood or a genre to browse the best-loved books in it."
-        empty="Nothing here yet. Try another mood or genre."
+        limit={TOP_K.books}
+        empty={
+          mood && genre
+            ? "No books match both. Try another mood or genre."
+            : "No books match. Try another mood or genre."
+        }
       >
         {(hits) => (
           <ItemGrid label="Books in this mood" kind="book">

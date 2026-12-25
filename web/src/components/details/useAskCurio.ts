@@ -9,11 +9,12 @@ import { useDetails } from "./DetailsContext";
  * that chat is not available on this server. */
 export function useAskCurio(domain: Domain): ((message: string) => void) | null {
   const navigate = useNavigate();
-  const { close } = useDetails();
+  const { leave } = useDetails();
   const served = useServed().get(domain);
   if (!served?.enabled || !served.chat_enabled) return null;
   return (message: string) => {
-    close();
-    void navigate(askPath(domain), { state: { ask: message } });
+    leave();
+    // Replaces the dialog's history entry, so Back returns to the page it was opened from.
+    void navigate(askPath(domain), { replace: true, state: { ask: message } });
   };
 }

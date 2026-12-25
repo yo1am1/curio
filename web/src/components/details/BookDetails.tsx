@@ -1,3 +1,4 @@
+import type { UseQueryResult } from "@tanstack/react-query";
 import { Bookmark, ExternalLink, MessageCircle, Star, Wine } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
@@ -21,8 +22,10 @@ import { BookCover } from "../cards/ItemCards";
 import { PairingPanel } from "../cards/PairingPanel";
 import { useDetails } from "./DetailsContext";
 import styles from "./Details.module.css";
-import { DetailError, DetailSkeleton } from "./states";
+import { DetailError, DetailSkeleton, ListError } from "./states";
 import { useAskCurio } from "./useAskCurio";
+
+const PAIRING_TITLE = "Drinks to go with this book";
 
 export function BookDetails({
   id,
@@ -70,18 +73,18 @@ export function BookDetails({
         <div className={styles.info}>
           <h2 className={styles.name}>{book.title}</h2>
           <p className={styles.byline}>by {primaryAuthor(book)}</p>
-          <div className={styles.chips}>
-            <Badge tone="violet" icon={<Star fill="currentColor" />}>
+          <p className={styles.rating}>
+            <Star aria-hidden="true" size={15} fill="currentColor" />
+            <span>
+              <span className="visually-hidden">Rated </span>
               {ratingLine(book)}
-            </Badge>
-          </div>
+            </span>
+          </p>
           {facts ? <p className={styles.facts}>{facts}</p> : null}
           {book.genres?.length ? (
             <div className={styles.chips} aria-label="Genres">
               {book.genres.map((genre) => (
-                <Badge key={genre} tone="blue">
-                  {genre}
-                </Badge>
+                <Badge key={genre}>{genre}</Badge>
               ))}
             </div>
           ) : null}
@@ -94,6 +97,7 @@ export function BookDetails({
                 <Button
                   variant="link"
                   size="sm"
+                  className={styles.more}
                   aria-expanded={more}
                   onClick={() => {
                     setMore(!more);
@@ -111,9 +115,10 @@ export function BookDetails({
             <Button
               variant={saved ? "secondary" : "primary"}
               icon={<Bookmark fill={saved ? "currentColor" : "none"} />}
-              disabled={saved}
+              className={saved ? styles.saved : undefined}
+              aria-disabled={saved}
               onClick={() => {
-                saveBook(book);
+                if (!saved) saveBook(book);
               }}
               data-autofocus
             >
@@ -159,14 +164,14 @@ export function BookDetails({
           <motion.section
             id={`pairing-${id}`}
             className={styles.section}
-            aria-label="Pour me something to read with"
+            aria-label={PAIRING_TITLE}
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
             style={{ overflow: "hidden" }}
           >
-            <PairingPanel request={{ book_id: id }} title="Pour me something to read with" />
+            <PairingPanel request={{ book_id: id }} title={PAIRING_TITLE} />
           </motion.section>
         ) : null}
       </AnimatePresence>
@@ -174,7 +179,7 @@ export function BookDetails({
         <RelatedBooks
           title="Readers also liked"
           hits={similar}
-          empty="No shared readers for this book yet."
+          empty="No similar books found in the catalog."
         />
         <RelatedBooks
           title={`More by ${primaryAuthor(book)}`}
@@ -197,7 +202,7 @@ function RelatedBooks({
   hideBy = false,
 }: {
   title: string;
-  hits: { data?: BookHit[]; isPending: boolean };
+  hits: Pick<UseQueryResult<BookHit[]>, "data" | "isPending" | "isError" | "refetch">;
   empty: string;
   hideBy?: boolean;
 }) {
@@ -208,7 +213,14 @@ function RelatedBooks({
         {title}
       </h3>
       {hits.isPending ? <div className={styles.skeleton} style={{ height: "10rem" }} /> : null}
-      {!hits.isPending && !hits.data?.length ? <p className={styles.empty}>{empty}</p> : null}
+      {hits.isError ? (
+        <ListError
+          retry={() => {
+            void hits.refetch();
+          }}
+        />
+      ) : null}
+      {hits.data?.length === 0 ? <p className={styles.empty}>{empty}</p> : null}
       {hits.data?.length ? (
         <ul className={styles.related}>
           {hits.data.map(({ book, reasons }) => {

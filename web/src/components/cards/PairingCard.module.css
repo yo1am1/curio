@@ -61,6 +61,12 @@
   margin-left: -0.5rem;
 }
 
+/* Saved: aria-disabled, so the button keeps the keyboard's focus. */
+.saved {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
 .empty,
 .note {
   color: var(--ink-muted);

@@ -12,7 +12,7 @@ import { Photo } from "../../ui/Photo";
 import { Segmented } from "../../ui/Segmented";
 import { useDetails } from "./DetailsContext";
 import styles from "./Details.module.css";
-import { DetailError, DetailSkeleton } from "./states";
+import { DetailError, DetailSkeleton, ListError } from "./states";
 import { useAskCurio } from "./useAskCurio";
 
 const RELATIONS = [
@@ -47,11 +47,10 @@ export function ProductDetails({ id, onTitle }: { id: number; onTitle: (title: s
           />
         </div>
         <div className={styles.info}>
-          <p className={styles.kicker}>{product.section}</p>
           <h2 className={styles.name}>{name}</h2>
           <p className={styles.price}>{euro(product.price)}</p>
           <p className={styles.facts}>
-            {product.product_type} · {product.colour}
+            {product.section} · {product.product_type} · {product.colour}
           </p>
           <p className={styles.text}>
             {product.description || "No further description is available."}
@@ -60,9 +59,10 @@ export function ProductDetails({ id, onTitle }: { id: number; onTitle: (title: s
             <Button
               variant={saved ? "secondary" : "primary"}
               icon={<Heart fill={saved ? "currentColor" : "none"} />}
-              disabled={saved}
+              className={saved ? styles.saved : undefined}
+              aria-disabled={saved}
               onClick={() => {
-                saveProduct(product);
+                if (!saved) saveProduct(product);
               }}
               data-autofocus
             >
@@ -97,7 +97,7 @@ export function ProductDetails({ id, onTitle }: { id: number; onTitle: (title: s
 }
 
 function RelatedProducts({ id, relation }: { id: number; relation: "similar" | "complement" }) {
-  const { data, isPending } = useProductRelations(id, relation);
+  const { data, isError, isPending, refetch } = useProductRelations(id, relation);
   const details = useDetails();
   if (isPending) {
     return (
@@ -108,7 +108,16 @@ function RelatedProducts({ id, relation }: { id: number; relation: "similar" | "
       </ul>
     );
   }
-  if (!data?.length) return <p className={styles.empty}>No related pieces are available yet.</p>;
+  if (isError) {
+    return (
+      <ListError
+        retry={() => {
+          void refetch();
+        }}
+      />
+    );
+  }
+  if (!data.length) return <p className={styles.empty}>No related pieces in the catalog.</p>;
   return (
     <ul className={styles.tiles}>
       {data.map(({ product }) => (

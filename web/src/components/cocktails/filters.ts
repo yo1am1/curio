@@ -10,6 +10,10 @@ export const ALCOHOL_OPTIONS: readonly { value: Alcohol; label: string }[] = [
 
 export const isAlcohol = oneOf<Alcohol>(["any", "alcoholic", "non_alcoholic"]);
 
+/** Why nothing matched, when the remembered alcohol-free taste narrowed the search. */
+export const REMEMBERED_ALCOHOL_FREE =
+  "Only alcohol-free drinks are shown because Curio remembers that. Choose Alcoholic to see others.";
+
 export function useCocktailIntro(): string {
   const count = useHealth().data?.cocktail_count;
   return count

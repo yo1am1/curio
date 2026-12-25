@@ -38,7 +38,10 @@ describe("item cards", () => {
     const { stores } = renderApp(<ProductCard product={product(1)} />);
     await userEvent.click(screen.getByRole("button", { name: "Save Piece 1 to your shortlist" }));
     expect(stores.session.get().shortlist.map((p) => p.product_id)).toEqual([1]);
-    expect(screen.getByRole("button", { name: "Piece 1 is on your shortlist" })).toBeDisabled();
+    // The button is off but keeps the keyboard's focus (a disabled one would drop it).
+    const saved = screen.getByRole("button", { name: "Piece 1 is on your shortlist" });
+    expect(saved).toHaveAttribute("aria-disabled", "true");
+    expect(saved).toHaveFocus();
     expect(await screen.findByText("Saved Piece 1 to your shortlist.")).toBeInTheDocument();
   });
 
