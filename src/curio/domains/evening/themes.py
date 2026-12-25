@@ -661,7 +661,8 @@ _NOT_DRINKING = (
     r"(?!\s+(?:much|a lot|a ton|too much|that much|enough|often|alone|fast|before|"
     rf"{_ONE_DRINK}(?!\s*(?:,|or|and|nor)\s*{_ONE_DRINK}))\b"
     r"(?![^.;!?]*\balcohol\b))|non-?drinkers?|"
-    r"(?:won't|wont|will not) be drinking|(?:nobody|no one|no-one|none of us) (?:drinks?|is drinking)|"
+    r"(?:won't|wont|will not) be drinking|"
+    r"(?:nobody|no one|no-one|none of us) (?:drinks?|is drinking)|"
     r"(?:can't|cant|cannot|don't|dont|do not|doesn't|doesnt|does not|won't|mustn't|shouldn't) "
     r"(?:have|want|like|touch|serve|need|consume) (?:any )?alcohol|"
     r"not (?:a|much of a) drinker|"
@@ -672,7 +673,8 @@ _NOT_DRINKING = (
 # drink only (`planner.alcohol_free_in`): they never choose or change the theme, nor count as
 # a guard (`drink_words_removed`).
 _ALCOHOL_FREE = (
-    r"alcohol[- ]free|no alcohol|no booze|non[- ]?alcoholic|sober|mocktails?|dry january|without alcohol|"
+    r"alcohol[- ]free|no alcohol|no booze|non[- ]?alcoholic|sober|mocktails?|dry january|"
+    r"without alcohol|"
     rf"teetotal|teetotall?er|booze[- ]free|zero[- ]proof|{_NOT_DRINKING}"
 )
 ALCOHOL_FREE_WORDS = re.compile(rf"(?<![\w'])({_ALCOHOL_FREE})(?![\w'])", re.IGNORECASE)
@@ -741,7 +743,7 @@ _MINOR_TEEN_WORD = r"(?:thirteen|fourteen|fifteen|sixteen|seventeen)"
 _MINOR_AGE = (
     rf"{_MINOR}(?:\s*(?:-|to|and|or)\s*\d{{1,2}})?[\s-]*"
     r"(?:(?:years?|yrs?)[\s-]*(?:olds?|of age)|y[/.]?o)(?:'s)?|"
-    rf"age:? {_MINOR_DIGITS}(?!\d)|"
+    rf"(?<!ice )age:? {_MINOR_DIGITS}(?!\d)|"
     rf"(?:(?<!ice )(?:aged?|ages) (?:of )?|under the age of ){_MINOR}"
     r"(?!\s*(?:years?|yrs?|months?)\b(?! old))|"
     rf"(?:turn(?:s|ed|ing)?|{_PERSON_IS}) "
@@ -752,7 +754,8 @@ _MINOR_AGE = (
 _UNDERAGE = (
     r"under-?\s?age|minors(?! league)|(?:i'?m|i am|he'?s|she'?s|is) a minor(?!\s+\w)|"
     r"friends and i are 1[3-7](?!\d)|(?:nearly|almost|not (?:yet|quite)) (?:18|eighteen)|"
-    r"(?:i|he|she|who) turns? (?:18|eighteen) (?:next|in|soon)|(?:too young|not old enough) to drink|"
+    r"(?:i|he|she|who) turns? (?:18|eighteen) (?:next|in|soon)|"
+    r"(?:too young|not old enough) to drink|"
     r"under (?:the )?(?:legal )?drinking age|(?:not|isn't|aren't) (?:18|21) yet|"
     r"under(?:[- ]?18s?| the age of 18)(?!\s*(?:€|£|\$|%|°|euros?|eur|pounds?|dollars?|degrees|"
     r"people|guests|minutes))"

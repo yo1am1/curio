@@ -13,8 +13,8 @@ from typing import Literal
 Currency = Literal["EUR", "USD", "GBP"]
 CURRENCY_NAMES: dict[Currency, str] = {"EUR": "euros", "USD": "US dollars", "GBP": "pounds"}
 
-# "150", "99.50", "1,500", "1 500", "1.500,00", "99,5": digits with thousands or decimal separators. A
-# space only joins groups of three digits, so "€100 7pm" is 100.
+# "150", "99.50", "1,500", "1 500", "1.500,00", "99,5": digits with thousands or
+# decimal separators. A space only joins groups of three digits, so "€100 7pm" is 100.
 _AMOUNT = (
     r"(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?(?![.,]?\d)|\d{1,3}(?:[, ]\d{3})+(?:\.\d+)?(?!\d)|"
     r"\d+(?:[.,]\d+)?(?!\d))"

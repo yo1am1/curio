@@ -136,9 +136,8 @@ my first birthday in Paris|first birthday since the divorce, cocktails
 my teens are away tonight|teen drama rewatch with wine|adult prom|80s prom party
 a 12yo scotch|a 16 yo Lagavulin|I don't drink ros\u00e9|I don't drink cheap wine
 I never drink alone|finally stopped breastfeeding, first cocktail|we are 14 for dinner
-we met in high school|I'm 34 and hosting|she's 21 today|a minor celebration|jazz in a minor key""".replace(
-    "\n", "|"
-).split("|")
+we met in high school|I'm 34 and hosting|she's 21 today
+a minor celebration|Ice Age 4 movie night|jazz in a minor key""".replace("\n", "|").split("|")
 
 
 @pytest.mark.parametrize("occasion", TYPED_MINORS)
