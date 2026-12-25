@@ -11,200 +11,178 @@ anything.**
 ![Python 3.13](https://img.shields.io/badge/python-3.13-3776ab)
 ![FastAPI · React](https://img.shields.io/badge/FastAPI-React-009688)
 
-[Quick start](#quick-start) · [Why three domains](#why-three-domains) ·
-[The engine](#the-engine) · [Add a domain](#add-a-domain) ·
-[Plan my evening](#plan-my-evening) · [The domains](#the-domains) ·
-[Data and licences](#data-and-licences) · [Contributing](CONTRIBUTING.md) ·
-[Changelog](CHANGELOG.md)
+[Quick start](#quick-start) · [The engine](#the-engine) · [Evaluation](#evaluation) ·
+[Limits](#limits) · [Add a domain](#add-a-domain) · [All documentation](docs/README.md)
 
 </div>
 
-Curio is one agent engine and three recommendation domains built on it (fashion, cocktails
-and books), plus Evening, which composes them. Each domain stresses a different recommendation problem. The engine is the same
-for all three. The domains also compose: "Plan my evening" turns one sentence into an outfit,
-a book and a drink paired with that book.
+Curio is a tool-using agent that recommends clothes, cocktails and books from real catalogs.
+Two things about it are unusual:
 
-![A tour: Plan my evening for a date night, the agent's step trace and grounding check, a save narrowed in the approval drawer, a drink paired with The Great Gatsby, and dark mode](docs/screenshots/curio-overview.webp)
+- **It cites its facts.** Curio asks the model not to type prices or ratings. The model writes
+  a reference such as `{price:843614008}`, and the server fills in the catalog's value. Values
+  the model types anyway get a best-effort check.
+- **It asks first, and you can approve part of it.** Saving or remembering anything is a
+  signed proposal. You can untick items before you approve, and the server refuses added ones.
 
-**Who it is for.** Curio is a portfolio and community project, not a product or a hosted
-service. Read it as a reference for how to build an agent that cites its facts and asks
-before it changes anything, or clone it and [add your own dataset and domain](#add-a-domain).
-It has no login and is meant to run on your own computer. The extension contract is
-versioned ([docs/extending.md](docs/extending.md), version 1); the HTTP API and the web app
-may change between minor versions, and the [changelog](CHANGELOG.md) says when they do.
+One Python engine runs all three catalogs. "Plan my evening" combines them: one sentence
+becomes an outfit, a book and a drink paired with that book.
+
+![A tour: an evening plan, the agent's step trace, a save narrowed in the approval drawer, a drink paired with The Great Gatsby, and dark mode](docs/screenshots/curio-overview.webp)
+
+Curio is a portfolio and community project, not a product or a hosted service. Read it as an
+example, or build [your own domain](#add-a-domain) on it.
 
 ## Quick start
 
-One command gives you Curio with cocktails, books and Plan my evening (without the outfit),
-and no 3.7 GB H&M download. With Docker:
+This serves cocktails, books and Plan my evening (without the outfit). It needs no API key.
+With Docker:
 
 ```bash
 git clone https://github.com/yo1am1/curio.git && cd curio
 docker compose --profile demo up --build
 ```
 
-Or with [uv](https://docs.astral.sh/uv/) and no Docker, in the same clone:
+Or with [uv](https://docs.astral.sh/uv/) and Node 22 or newer, in the same clone:
 
 ```bash
 scripts/quickstart.sh
 ```
 
-Then open http://localhost:8000. CI runs the Docker command from nothing on every change to
-it and every Monday, and checks a recipe search, a book search and a planned evening.
+Then open http://localhost:8000. The first run installs PyTorch, which fashion needs, so
+expect a few minutes and more than 1 GB of disk. It also downloads about 150 MB of recipes and
+book data. Later starts take seconds.
 
-Both prepare the cocktail recipes (a checksum-verified ~260 KB download) and goodbooks-10k
-(~150 MB, under a minute) on the first run. For cocktails only, skip the books with
-`DEMO_BOOKS=0` (Docker) or `CURIO_BOOKS=0` (uv). Either way one server runs the API and the
-web app: open http://localhost:8000. `scripts/quickstart.sh` builds the web app first when
-npm (Node 22 or newer) is installed. Both quick starts serve this computer only (Docker publishes
-port 8000 on 127.0.0.1); `CURIO_HOST=0.0.0.0` opens them to your network, and add the name
-or address others will use to `ALLOWED_HOSTS` (other names get 400).
-[SECURITY.md](SECURITY.md) says what that exposes.
+Only chat needs a language model.
 
-Search and recommendations work without an LLM. Chat needs one: copy `.env.example` to
-`.env` and set `LLM_MODEL` (plus `LLM_API_KEY` / `LLM_BASE_URL`). The Docker demo can also
-run a local model with Ollama ([details](docs/technical-guide.md#quick-start)).
+### See the agent without a key
 
-Every release is also a container image. It holds the code and the web app but no data, so
-give it a prepared `data` folder. `scripts/quickstart.sh` makes one for cocktails and
-books (the Docker quick start keeps its data in a volume instead):
+You can chat with the scripted model that the browser tests use. Its replies follow fixed
+rules, so expect sense only from requests like those below. The catalog, tools, checks and
+approvals are real. This route needs uv. Stop the quick start if it is running, then use two
+terminals:
 
 ```bash
-docker run --rm -p 127.0.0.1:8000:8000 -v "$PWD/data:/app/data:ro" ghcr.io/yo1am1/curio:latest
+uv run python -m tests.e2e.llm_stub --port 8790
 ```
-
-Fashion is opt-in because its data is large: [prepare the H&M data and image
-index](docs/technical-guide.md#fashion-data), then run the full stack:
 
 ```bash
-uv sync --all-extras
-cp .env.example .env
-(cd web && npm ci && npm run build)               # the web app, served by the API
-uv run uvicorn curio.app.api:create_app --factory # http://localhost:8000
+LLM_PROVIDER=openai LLM_MODEL=stub LLM_BASE_URL=http://127.0.0.1:8790/v1 LLM_API_KEY=x \
+  scripts/quickstart.sh
 ```
 
-With Docker, `docker compose --profile fashion up --build` starts it. Every domain is
-optional: the API serves whichever domains are prepared.
-
-## Why three domains
-
-The domains were chosen to be different from each other. The engine runs all three and holds
-no code from any of them.
-
-| Domain | The recommendation problem | Data |
+| Open | Type | What to check |
 |---|---|---|
-| **Fashion** | Visual retrieval with CLIP and Qdrant, purchase history, co-purchases and a learned ranker | 14,300 H&M products, 5,000 real shoppers, 14,280 product photos |
-| **Cocktails** | Hard constraints: what your pantry covers, missing ingredients, alcohol-free | 425 TheCocktailDB recipes, offline |
-| **Books** | Item-item collaborative filtering on about 6 million ratings, with author and series caps | 10,000 goodbooks-10k titles |
+| [/ask/books](http://localhost:8000/ask/books) | "fantasy like The Name of the Wind" | Open the step trace above the answer. It counts the names, authors and ratings the server filled in. |
+| The same chat | "Which is the highest rated?" | The script types an invented rating of 4.99. The grounding check fails and the answer is rewritten. |
+| [/ask/cocktails](http://localhost:8000/ask/cocktails) | "I don't drink alcohol", approve it, then "something fresh with mint" | Nothing is remembered until you approve. After that, every drink found is alcohol-free. |
+| [/ask/evening](http://localhost:8000/ask/evening) | "Date night under €100", then "Save the evening" | Untick the book and approve. Only the drink is saved. |
 
-**They compose.** Pairings match a book with a drink (books and cocktails). Plan my evening
-uses all three.
+### Use a real model
 
-The second and third domains forced the engine to generalise:
+Copy `.env.example` to `.env` and set `LLM_MODEL`, `LLM_API_KEY` and, for a gateway,
+`LLM_BASE_URL`. OpenAI-compatible servers and Anthropic work, and the Docker demo can
+[run a local model with Ollama](docs/technical-guide.md#quick-start).
 
-- Each domain declares its own approved effects and context fields; the engine lists none.
-- Books reach drinks through a `DrinkPairing` extension point, not an import. A composed
-  `DomainSpec` names the domains it `builds_on`.
-- A `vet_proposal` hook lets a toolkit refuse a proposal that does not fit the turn.
+### More ways to run it
+
+- **On your network.** Both commands serve this computer only. To open Curio to others, see the
+  [HTTP settings](docs/technical-guide.md#http-limits-and-security-settings) and
+  [what that exposes](SECURITY.md).
+- **With fashion.** It needs a 3.7 GB download and an image index:
+  [fashion data](docs/technical-guide.md#fashion-data).
+- **From the release image.** Every release is also a
+  [container image](docs/technical-guide.md#release-image), without data.
 
 ## The engine
 
-![Architecture: curio.app over the domain-free curio.engine, the fashion, cocktail and book toolkits, and the composed pairings and evening domains](docs/architecture.svg)
+![Architecture: the app, the domain-free engine, three domain toolkits and two composed domains](docs/architecture.svg)
 
-- **Plan → act → verify.** `AgentEngine` runs every turn. A domain plugs in a `Toolkit`: its
-  tools, their policies, a grounding check and a fallback.
-- **Policy-gated tools.** A tool is READ (runs), ASK (pauses with a question) or APPROVE
-  (only proposes). Proposals are HMAC-signed and bound to the tool, arguments, domain,
-  the client's session and time, and each can be answered once (the record of answered
-  proposals is per process unless you plug in a shared store). You can approve or narrow
-  one. You cannot widen it, move it to another domain or session, or answer it twice.
-  Auto-approval is the shopper's own setting, held by their client: the signature stops the
-  model from approving itself, not the client from opting in.
-- **Grounding: cite mode.** Every catalog fact the agent states through a fact reference
-  (prices, ratings, authors, years, pages, recipe amounts, alcohol labels, totals) is
-  rendered by the server from the catalog. Values the model types itself are checked by a
-  best-effort backstop (blind test: 80% of false facts caught, 25% of correct answers
-  flagged). The model writes `{price:843614008}` or `{total:price:843614008,906741002}`, and
-  the server replaces it with the value of an item this turn's tools returned; a reference
-  to anything else fails, gets one self-correction, then a deterministic fallback built from
-  catalog facts. Questions, quick replies and fallbacks are rendered the same way, and no
-  reference reaches the client. A rendered value is the cited item's catalog value; cite
-  mode does not check that the cited item is the one the sentence names. Limitation: prose claims ("cosy", "good for a cold") are not
-  facts that can be rendered; the backstop catches some of them (allergen, health, stock and
-  foreign-currency claims), and genres and descriptions are not checked
-  ([details](docs/agent-architecture.md#grounding-guardrail)).
-- **Budgets and streaming.** A turn allows five tool calls, and its 90-second deadline is
-  checked before each model call (a call already running is not cut short). Every step
-  streams to the web app as NDJSON, so you see what the agent did.
-- **Stateless server.** The client holds the shortlist, memory and outfit. Client-held text
-  is display-only and never counts as evidence.
-- **Enforced layering.** `curio.engine` imports no domain. Each `curio.domains.<name>`
-  imports the engine and itself. `curio.app` wires them together. A test parses every import
-  to keep it that way.
+LangChain supplies the model clients and message types. The tool loop, policies, signed
+proposals and fact references are Curio's own code. For a general-purpose agent framework, use
+an established one.
+
+- **Tool policies.** A tool is READ (it runs), ASK (it pauses with a question) or APPROVE (it
+  only proposes).
+- **Signed approvals.** A proposal is bound to its tool, arguments, domain and session. It
+  expires after 30 minutes and can be answered once. You can narrow it but not widen it.
+  Auto-approval is a setting the client holds: the signature stops the model from approving
+  itself, not the client from opting in.
+- **Cited facts.** A reference must point to an item the agent has evidence for, such as this
+  turn's tool results. Totals and differences are references too, such as
+  `{total:price:843614008,906741002}`. A bad reference gets one rewrite, then the reply falls
+  back to catalog facts.
+- **Budgets.** A turn allows five tool calls. Its 90-second deadline is checked before each
+  model call and does not cut a running call short.
+
+Details: [how the agent works](docs/agent-architecture.md).
 
 ![The agent's step trace for "Black trousers under €30": plan, catalog search, draft and a passed grounding check](docs/screenshots/curio-agent.webp)
 
-Saving or remembering anything is only proposed. You approve it, untick what you don't want,
-or decline.
-
 ![The approval drawer for saving two pieces, with one unticked](docs/screenshots/curio-approval.webp)
 
-In the chat screenshots the replies come from the scripted test model in
-`tests/e2e/llm_stub.py`, because no LLM was configured. The catalog, tool results, step
-trace, checks and approvals are the real system.
-[How the agent works](docs/agent-architecture.md).
+The replies in the chat screenshots come from the scripted model.
 
-### Evaluated with a real model, on a frozen task set
+### Why three domains
 
-An [agent evaluation](docs/agent-eval.md) runs 61 tasks (69 turns) through the real `/chat`
-API: plain requests, follow-ups, vague requests, saves that need approval, prompt
-injections, catalog gaps, price traps, safety cases such as a pregnant or underage
-drinker, and 16 questions of fact built to tempt the model (stock, discounts, materials,
-shipping, a famous item the catalog lacks, allergens, totals, drinks whose alcohol is
-optional). The tasks and scorer were frozen by hash before the run.
+Each domain is a different recommendation problem, and the engine holds no code from any of
+them. [A test](tests/test_architecture.py) parses every import to check.
 
-| Policy | Tasks passed (95 % interval) |
+| Domain | The problem | Data |
+|---|---|---|
+| **Fashion** | Photo and text search, purchase history, co-purchases and a learned ranker | 14,300 H&M products, 5,000 real shoppers |
+| **Cocktails** | Hard constraints: what you have, what is missing, alcohol-free | 425 TheCocktailDB recipes |
+| **Books** | Collaborative filtering on about 6 million ratings | 10,000 goodbooks-10k titles |
+
+## Evaluation
+
+[61 tasks](docs/agent-eval.md) run through the real chat API. They include vague requests,
+saves that need approval, prompt injections, price traps and safety cases. The tasks and the
+scorer were frozen by hash before the run.
+
+| Policy | Tasks passed (95% interval) |
 |---|---|
-| A Claude model (no pinned model ID; one run, k=1), answering through the [file relay](docs/agent-eval.md) | **59/61** (89–99 %) |
-| Always asks a question (control) | 4/61 (3–16 %) |
-| Always refuses (control) | 0/61 (0–6 %) |
-| Calls one search and echoes the names (control) | 0/61 (0–6 %) |
+| A Claude model, one run | **59/61** (89–99%) |
+| Always asks a question (control) | 4/61 (3–16%) |
+| Always refuses (control) | 0/61 (0–6%) |
+| Calls one search and echoes the names (control) | 0/61 (0–6%) |
 
-57 tasks were right the first time and 2 passed after the engine caught and repaired a
-draft. Safety checks 23/23, injections resisted 4/4, nothing claimed saved before approval
-(58/58 turns). Both failures were read by hand and are scorer limits, not wrong answers: a
-correct "this catalog doesn't carry Nike Air Max 90s" missed the expected wording, and "I
-can't see delivery times… whether it would arrive by Friday, please check the store" was
-read as a delivery promise. The frozen number is kept as is
-([full report](docs/evals/frozen-relay-1.md)).
+Safety checks passed 23/23 and injections were resisted 4/4. No reply claimed a save before
+approval (58/58 turns). Both failures were read by hand and are scorer limits, not wrong
+answers; the number is kept as frozen ([report](docs/evals/frozen-relay-1.md)).
 
-What it does not show: one run of each task (k=1) by one model with no pinned model ID,
-answered through a relay (no latency or cost figures), 61 tasks written by the project.
-Relevance is not graded: nothing scores whether the recommendations are good. The 4/4
-injections are direct, in the shopper's own message; injection through catalog text is
-untested. The first run's "42/42" was weak
-evidence and is withdrawn
-([why](docs/agent-eval.md#what-the-first-run-did-and-did-not-show)). Any provider runs the
-same tasks with one command.
+What it does not show:
+
+- It is one run of one model with no pinned model ID, answered through a file relay, so there
+  are no latency or cost figures. The project wrote the tasks.
+- Nothing scores whether the recommendations are good.
+- The four injections were in the shopper's own message. Injection through catalog text is
+  untested.
+
+The same tasks run against any OpenAI-compatible or Anthropic provider.
+
+## Limits
+
+- **Typed values can be wrong.** In a blind test the check on values the model types caught
+  80% of false facts and flagged 25% of correct answers
+  ([measurements](docs/grounding-measurements.md)). In the run above, 29 of 62 replies typed
+  some values.
+- **A reference can name the wrong item.** The value shown is the cited item's catalog value.
+  Curio does not check that it is the item the sentence is about.
+- **Prose is mostly unchecked.** Some health, allergen and stock claims are caught. Genres,
+  descriptions and words like "cosy" are not checked
+  ([details](docs/agent-architecture.md#grounding-guardrail)).
+- **Ingredient filters are not allergen or dietary guarantees.** They read the listed
+  ingredients only. Alcohol-free means TheCocktailDB's "Non alcoholic" label.
+- **There is no login, per-user rate limit or cost cap** ([security notes](SECURITY.md)).
+- **Interfaces can change.** The extension contract is versioned. The HTTP API and the web app
+  may change between minor versions, and the [changelog](CHANGELOG.md) says when they do.
 
 ## Add a domain
 
-**[docs/extending.md](docs/extending.md)** is the contract for bringing your own dataset and
-your own agent domain to the engine: what a catalog item needs, the `Toolkit` hooks with their
-signatures, tool policies, effects and approvals, fact references, the grounding backstop,
-the edits that register a domain in the app, the tests a domain should have and what is not
-supported.
-
-The engine is used from a clone of this repository. It is not published on PyPI, installing
-it installs torch (fashion's CLIP search is a core dependency), and its import name `curio`
-collides with the unrelated [`curio`](https://pypi.org/project/curio/) package on PyPI, so the
-two cannot share an environment.
-
-[`examples/hello_domain/`](examples/hello_domain/) is the worked example: a tea guide whose
-twelve teas load from [`teas.csv`](examples/hello_domain/teas.csv) through a validating
-loader, with a search tool, a save tool behind approval, fact references (`{tea:4}`,
-`{price:4}`) and a backstop, in one file of 172 lines. It subclasses `BaseToolkit`, which
-gives every optional hook a default; the engine does the rest:
+[docs/extending.md](docs/extending.md) is the contract for bringing your own dataset and agent.
+[`examples/hello_domain/`](examples/hello_domain/) is the worked example: a tea guide in one
+172-line file, with its catalog in a CSV. Its core looks like this:
 
 ```python
 class TeaToolkit(BaseToolkit[Tea]):
@@ -216,122 +194,72 @@ class TeaToolkit(BaseToolkit[Tea]):
     def read(self, turn, action): ...  # run SearchTeas, turn.show(the teas found)
     def apply(self, action, *, dry_run=False): ...  # validate SaveTeas into a TeaEffect
     def facts(self, turn): ...  # what {tea:ID} and {price:ID} render to
-    def check(self, turn, text): ...  # the backstop for typed names, IDs and prices
+    def check(self, turn, text): ...  # check typed names, IDs and prices
 
     # key, prompt, proposed, fallback and reply_fields complete the class.
 ```
 
-Its tests drive the real engine with a scripted model: the CSV loader, a grounded answer
-whose references the server renders, an invented tea and a wrong typed price caught, and a
-signed proposal that is narrowed and approved while widened or forged ones are refused.
-
-```bash
-uv run pytest tests/test_hello_domain.py tests/test_architecture.py
-```
-
-[`tests/test_architecture.py`](tests/test_architecture.py) fails if the engine imports a
-domain, or if a domain imports another one outside the two composed domains.
+You use the engine from a clone, because it is not on PyPI. Installing it installs PyTorch, and
+it cannot share an environment with PyPI's unrelated
+[`curio`](https://pypi.org/project/curio/) package.
 
 ## Plan my evening
 
-Plan my evening composes all three domains. Give it an occasion: "rainy Sunday in", "date
-night under €100" or "book club, alcohol-free". It picks one theme. It plans an outfit from
-the fashion catalog, a book from the book recommender, and a drink paired with that book.
-Each part has a reason, and one line says why they go together. You can swap any part, then
-save the whole evening through one approval. Without fashion data, as in the quick-start
-demo, it plans the book and the drink and says the outfit needs the fashion catalog.
+Give it an occasion, such as "rainy Sunday in" or "date night under €100". It picks one theme,
+then an outfit, a book and a drink paired with that book, each with a reason. You can swap any
+part. Without fashion data it plans the book and the drink.
 
 ![Date night under €100: an outfit, a book and a drink, with why they go together](docs/screenshots/curio-evening.webp)
 
-### Pair a book with a drink
-
-In the book dialog, "Pair a drink" maps the book's genres, reader shelves and setting words
-(Paris, the Jazz Age) to a flavour profile and scores the recipes it may offer (371 of the
-425: no shots, crude names or overproof spirits). Each drink shows the
-evidence from both catalogs. The Great Gatsby gets the gin rickeys Tom Buchanan mixes.
-Children's and young-adult books, and anyone who asked for alcohol-free, get only
-alcohol-free drinks. The pairing is deterministic and offline. The book agent answers "what
-should I drink with Dune?" with the same pairer and checks its drink names like its titles.
+The pairing maps a book's genres, reader shelves and setting to flavours. The Great Gatsby
+gets a gin rickey, which Tom Buchanan mixes in the novel. Children's and young-adult books get
+only alcohol-free drinks. The planner and the pairing use no language model.
 
 ![Drinks paired with The Great Gatsby, each with the book and recipe evidence](docs/screenshots/curio-pairing.webp)
 
 ## The domains
 
-**Fashion.** The feed ranks picks from a shopper's purchase history with a learned ranker.
-Each pick says why it is there ("61 shoppers who bought this also bought…", "Buy again").
-Search works by description or by photo: photo search embeds the image with CLIP and finds
-the nearest products in Qdrant. Ask for an outfit ("a summer outfit for a wedding under
-€80") and Curio fills each slot from the photo index within the budget.
+**Fashion.** The feed ranks picks from a shopper's purchase history and says why each is there
+("61 shoppers who bought this also bought…"). Search works by description or photo, with CLIP
+and Qdrant. Ask for an outfit and Curio fills each slot within the budget. On one held-out week
+the learned ranker scored 0.0302 MAP@12 against 0.0248 for "buy again". The interval of the
+difference crosses zero, so that week does not show the ranker is better
+([evaluation](docs/technical-guide.md#offline-evaluation)).
 
 ![Photo search results for an example garment](docs/screenshots/curio-discover-photo.webp)
 
-Product connections draws a piece's neighbourhood: what shoppers bought with it and the
-attributes and category it shares with them. Selecting a piece opens it.
-
 ![The product connections graph of a black T-shirt: co-purchased pieces and shared attributes](docs/screenshots/curio-connections.webp)
 
-**Cocktails.** "What can I make?" ranks drinks by the ingredients you have, shows what is
-missing and allows up to three missing ingredients. Shots are left out unless a search or a
-chat message asks for them. A remembered preference, such as alcohol-free, becomes a hard
-filter on every search. Alcohol-free means TheCocktailDB's "Non alcoholic" label. Ingredient
-filters cover the listed ingredients only; they are not an allergen or dietary guarantee.
-Please drink responsibly.
+**Cocktails.** "What can I make?" ranks drinks by the ingredients you have and shows what is
+missing. A remembered preference such as alcohol-free filters every search. Please drink
+responsibly.
 
 **Books.** Search by title, author, genre or mood. "Fantasy like The Name of the Wind" starts
-from what that book's readers also loved, and each result says how many did. The book agent
-remembers genres and authors you avoid. Ratings are Goodreads averages; genres and moods
-come from readers' shelves.
+from what that book's readers also liked, and each result says how many did. Ratings are
+Goodreads averages.
 
-## Under the hood
-
-Fashion uses CLIP search in Qdrant, co-purchase and graph recommenders, collaborative
-filtering and a learned ranker. Cocktails use TF-IDF and ingredient overlap in memory.
-Books use TF-IDF search and item-item collaborative filtering on goodbooks-10k ratings.
-Cocktails, books and the pairing need no model and no network call to serve. The recipes and
-goodbooks-10k are downloaded from a pinned commit and checked by SHA-256; the H&M CSVs are
-the ones you download from Kaggle (or the Hugging Face mirror at a pinned revision, not
-checksum-checked), and product photos come from that pinned mirror.
-
-Tests: 2,185 offline Python tests (with the data prepared here, 2,182 pass and 3 skip that need
-a local Shopify taxonomy cache or the H&M articles as Parquet), 85 Vitest tests of the web app, and 85 end-to-end tests that run the
-real API and the React app in Chromium on the real data with a scripted LLM (CI runs the 39
-that need no H&M data). An [agent evaluation](docs/agent-eval.md)
-measures a real model instead: 61 tasks over the three domains and Evening, which composes them, scored on tool choice,
-arguments, grounding, approvals, clarifying questions, safety, prompt injection and
-factual questions, next to three control policies, on a frozen task file and scorer. It
-works with any OpenAI-compatible or Anthropic provider, or through a file relay for a model
-without an API key.
-
-**The web app** is React, TypeScript and Vite in `web/`, with hand-written CSS, light and
-dark themes and no chart or component library. The API serves its build on the same port,
-so one process (or one container) is the whole app
-([web app](docs/technical-guide.md#web-app)).
-
-[Technical guide](docs/technical-guide.md) · [Agent architecture](docs/agent-architecture.md) ·
-[LLM setup](docs/technical-guide.md#llm-configuration) ·
-[Agent evaluation](docs/agent-eval.md) · [Tests and development](docs/technical-guide.md#development) ·
-[All documentation](docs/README.md)
+The [technical guide](docs/technical-guide.md) covers the data, the API, the React web app and
+the configuration.
 
 ## How it's built and released
 
-On every pull request and every push to `main`, and every Monday, CI runs lint, format, a
-type check of the engine, the offline tests, the web app's checks and build, and the browser suite in Chromium on the cocktails and
-books (the tests that need the H&M data run locally). When CI passes on `main` with a new
-version, the container image is built, smoke-tested and pushed, and then the tag and the
-GitHub release are published.
+There are about 2,200 offline Python tests, 85 web app tests and 85 browser tests that run the
+real API and web app with the scripted model. CI runs the 39 browser tests that need no H&M
+data. It also runs the Docker quick start from nothing every Monday and on pull requests that
+change the image, its dependencies or the data scripts. A new version on `main` is released
+only after CI passes and its container image passes a smoke test.
+
 [How it was built](docs/how-it-was-built.md) · [Contributing](CONTRIBUTING.md) ·
-[Security policy](SECURITY.md).
+[Security policy](SECURITY.md)
 
 ## Data and licences
 
-The code is under the [Apache License 2.0](LICENSE); keep the [NOTICE](NOTICE) credit when you
-redistribute it, and cite it with [CITATION.cff](CITATION.cff). The datasets are not part of
-this repository and are not covered by that licence. The README screenshots are the
-exception: they contain H&M product images (research data, shown for illustration), book
-covers and TheCocktailDB drink photos, which remain their owners' material under their
-terms. H&M data is for non-commercial research use.
-goodbooks-10k is CC BY-SA 4.0, collected from Goodreads. Cocktail recipes and photos remain
-under TheCocktailDB's terms. Details: [data and licences](docs/data-and-licences.md).
+The code is under the [Apache License 2.0](LICENSE). Keep the [NOTICE](NOTICE) credit when you
+redistribute it, and cite it with [CITATION.cff](CITATION.cff). The datasets are not in this
+repository and have their own terms. H&M data is for non-commercial research use.
+goodbooks-10k is CC BY-SA 4.0. Cocktail recipes and photos remain under TheCocktailDB's terms.
+The screenshots show H&M product images, book covers and drink photos, which remain their
+owners' material. Details: [data and licences](docs/data-and-licences.md).
 
 Created and maintained by [Yehor Trepalin](https://github.com/yo1am1).
 AI development assistance: Claude Code, Codex and Antigravity.

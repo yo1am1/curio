@@ -1,7 +1,6 @@
 # Extending Curio: your own dataset and your own agent domain
 
-**Contract version 1**, for `curio.engine` as of Curio 3.0.0 and the changes listed under
-[Unreleased](../CHANGELOG.md). It covers what a domain must provide to run on the engine and
+**Contract version 1**, for `curio.engine` in Curio 3.3.0. It covers what a domain must provide to run on the engine and
 what the engine guarantees in return. Anything not written here is internal and may change
 in any release; a change to anything written here is listed in the changelog.
 

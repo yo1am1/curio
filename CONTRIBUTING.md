@@ -64,13 +64,13 @@ Tests that need the H&M data skip without it.
 ## Rules the tests enforce
 
 - **Layering.** `curio.engine` imports no domain, and a domain imports only the engine and
-  itself. `tests/test_architecture.py` fails otherwise.
+  itself, except the two composed domains (`pairings` and `evening`). `tests/test_architecture.py` fails otherwise.
 - **The toolkit contract.** A toolkit passes `check_toolkit`
   (`tests/agents/toolkit_contract.py`).
 - **The frozen evaluation.** `evals/tasks.yaml`, `evals/scoring.py` and `evals/tasks.py` are
   frozen by hash (`evals/FROZEN.json`). Do not edit them in a fix; a change to them is a
   documented re-freeze ([docs/agent-eval.md](docs/agent-eval.md)).
-- **Documentation links** resolve (`scripts/check_links.py`).
+- **Links** in README.md and docs/ resolve (`scripts/check_links.py`).
 
 ## Pull requests
 
