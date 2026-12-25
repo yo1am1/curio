@@ -76,10 +76,10 @@ export const DOMAINS: Record<Domain, DomainView> = {
       "The H&M fashion data is not prepared on this server (see the technical guide's " +
       "fashion data steps).",
     copy: {
-      title: "Find your next favorite.",
+      title: "Ask Curio about fashion",
       intro:
-        "Tell Curio your style, occasion or budget. It searches, compares and asks before " +
-        "changing anything you own.",
+        "Curio searches the catalog, compares pieces and asks before it saves or remembers " +
+        "anything.",
       placeholder: "Describe a piece or ask a follow-up…",
       welcome:
         "Tell me what you're looking for, including a colour, occasion or budget. " +
@@ -91,8 +91,8 @@ export const DOMAINS: Record<Domain, DomainView> = {
         "Outfit for an occasion",
       ],
       unavailable:
-        "The assistant is currently unavailable. " +
-        "You can still discover pieces by description or photo.",
+        "Chat is not set up on this server. " +
+        "You can still find pieces by description or photo on the Discover page.",
       memoryHint: "Nothing yet. Say “I always shop menswear” and Curio will ask to remember.",
       shortlistHint: "Save pieces from answers, or ask Curio to shortlist them.",
       comparePrompt: "Compare the pieces in my shortlist and tell me which to pick.",
@@ -118,10 +118,10 @@ export const DOMAINS: Record<Domain, DomainView> = {
     setupHint:
       "Cocktail recipes are not prepared on this server yet (run scripts.prepare_cocktails).",
     copy: {
-      title: "Mix something new tonight.",
+      title: "Ask Curio about cocktails",
       intro:
-        "Tell Curio a flavour, a mood or what's in your cupboard. It finds recipes, " +
-        "explains them and asks before changing anything you keep.",
+        "Curio searches the recipes, explains its picks and asks before it saves or remembers " +
+        "anything.",
       placeholder: "Describe a drink or ask a follow-up…",
       welcome:
         "Tell me a flavour, an ingredient you have, or whether you'd like it alcohol-free. " +
@@ -132,8 +132,8 @@ export const DOMAINS: Record<Domain, DomainView> = {
         "What can I make with gin and tonic?",
       ],
       unavailable:
-        "The cocktail assistant is currently unavailable. " +
-        "You can still search recipes on the Cocktails page.",
+        "Chat is not set up on this server. " +
+        "You can still search recipes on the Cocktails pages.",
       memoryHint: "Nothing yet. Say “I don't drink alcohol” and Curio will ask to remember.",
       shortlistHint: "Save drinks from answers, or ask Curio to shortlist them.",
       comparePrompt: "Compare the drinks in my shortlist and tell me which to make.",
@@ -157,10 +157,10 @@ export const DOMAINS: Record<Domain, DomainView> = {
     unavailable: "Books are not available",
     setupHint: "The book catalog is not prepared on this server yet (run scripts.prepare_books).",
     copy: {
-      title: "Find your next great read.",
+      title: "Ask Curio about books",
       intro:
-        "Tell Curio a book you loved, a genre or a mood. It finds what similar readers " +
-        "enjoyed, explains why and asks before changing your reading list.",
+        "Curio finds what readers with similar taste enjoyed, explains why and asks before it " +
+        "saves or remembers anything.",
       placeholder: "Describe a book or ask a follow-up…",
       welcome:
         "Tell me a book you loved, a genre or a mood. Try **fantasy like The Name of the Wind**.",
@@ -171,8 +171,8 @@ export const DOMAINS: Record<Domain, DomainView> = {
         "Pair a cocktail with my reading list",
       ],
       unavailable:
-        "The book assistant is currently unavailable. " +
-        "You can still search and browse on the Books page.",
+        "Chat is not set up on this server. " +
+        "You can still search and browse on the Books pages.",
       memoryHint:
         "Nothing yet. Say “I love fantasy, but no horror” and Curio will ask to remember.",
       shortlistHint: "Save books from answers, or ask Curio to add them to your reading list.",
@@ -199,19 +199,17 @@ export const DOMAINS: Record<Domain, DomainView> = {
       "Plan my evening needs the book catalog and the cocktail recipes on this server (run " +
       "scripts.prepare_books and scripts.prepare_cocktails).",
     copy: {
-      title: "Plan my evening.",
+      title: "Ask Curio to plan my evening",
       intro:
-        "Tell Curio the occasion. It plans a book, a drink paired with that book and, when " +
-        "fashion is served, an outfit under one theme, explains why they go together and asks " +
-        "before saving anything.",
+        "Curio plans a book and a drink around one theme, plus an outfit if the fashion catalog " +
+        "is installed. It asks before saving anything.",
       placeholder: "Describe the evening or ask for a change…",
       welcome:
-        "Tell me the occasion and I'll plan the book, the drink and, when fashion is served, " +
-        "the outfit. Try **rainy Sunday in** or **date night under €100**.",
-      starters: ["Rainy Sunday in", "Date night under €100", "Book club, alcohol-free"],
+        "Tell me the occasion and I'll plan the evening. " +
+        "Try **rainy Sunday in** or **book club, alcohol-free**.",
+      starters: ["Rainy Sunday in", "Date night", "Book club, alcohol-free"],
       unavailable:
-        "The evening assistant is currently unavailable. " +
-        "You can still plan on the Plan my evening page.",
+        "Chat is not set up on this server. " + "You can still use the Plan my evening page.",
       memoryHint: "Nothing yet. Tastes you remember in Fashion, Books or Cocktails apply here.",
       shortlistHint: "Saving an evening adds each part to its own list.",
       comparePrompt: "Plan my evening",

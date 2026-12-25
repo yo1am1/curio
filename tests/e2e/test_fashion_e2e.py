@@ -72,7 +72,7 @@ def test_human_in_the_loop_approval_question_and_memory(web):
     expect(drawer).to_be_hidden(timeout=120_000)
     panel = web.page.get_by_test_id("session-panel")
     expect(panel.get_by_role("heading", name=re.compile(r"Shortlist · 1"))).to_be_visible()
-    expect(web.page.get_by_text("Approved.", exact=True)).to_be_visible()
+    expect(web.page.get_by_text(re.compile(r"^Approved(\.| without: )"))).to_be_visible()
 
     web.send("I need an outfit")
     question = web.last_turn().get_by_role("button", name="Weekend casual")
@@ -89,7 +89,7 @@ def test_human_in_the_loop_approval_question_and_memory(web):
     web.send("Remember that my budget is up to €40")
     drawer.get_by_role("button", name="Approve").click()
     expect(drawer).to_be_hidden(timeout=120_000)
-    memory = panel.get_by_role("list", name="Remembered for this session")
+    memory = panel.get_by_role("list", name="Remembered in this browser")
     expect(memory.get_by_role("button", name=re.compile("Under €40"))).to_be_visible()
     web.send("Blue jeans")
     turn = web.last_turn()

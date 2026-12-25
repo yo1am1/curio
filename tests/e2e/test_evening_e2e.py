@@ -157,7 +157,7 @@ def test_a_new_visit_opens_on_plan_my_evening_with_the_engine_brand(web):
     web.page.get_by_role("navigation", name="Books pages").get_by_role(
         "link", name="Ask Curio"
     ).click()
-    expect(web.page.get_by_role("heading", name="Find your next great read.")).to_be_visible()
+    expect(web.page.get_by_role("heading", name="Ask Curio about books")).to_be_visible()
     # Choosing Evening lands on the planner page, not on its chat.
     switch.get_by_role("link", name="Evening").click()
     expect(web.page).to_have_url(re.compile(r"/evening$"))
@@ -222,7 +222,7 @@ def test_rainy_sunday_in_on_the_planner_page(web):
     dialog = web.page.get_by_role("dialog", name="Save this evening?")
     expect(dialog.get_by_text("→ reading list", exact=False)).to_be_visible()
     web.shot("evening-02-save-approval")
-    dialog.get_by_role("button", name="Approve").click()
+    dialog.get_by_role("button", name="Save").click()
     expect(web.page.get_by_role("dialog")).to_have_count(0)
     session = web.session()
     assert len(session["readingList"]) == 1 and len(session["cocktailShortlist"]) == 1
@@ -246,7 +246,7 @@ def test_date_night_under_100_in_chat_with_a_swap_and_an_approved_save(web):
     web.page.get_by_role("navigation", name="Evening pages").get_by_role(
         "link", name="Ask Curio"
     ).click()
-    expect(web.page.get_by_role("heading", name="Plan my evening.")).to_be_visible()
+    expect(web.page.get_by_role("heading", name="Ask Curio to plan my evening")).to_be_visible()
     web.send("Plan a date night under €100")
     turn = web.last_turn()
     card = turn.get_by_test_id("evening-plan")
@@ -292,6 +292,17 @@ def test_evening_on_a_phone(web_phone):
     plan_now(web_phone)
     expect(web_phone.page.get_by_test_id("evening-drink")).to_be_visible()
     assert web_phone.no_horizontal_scroll()
+    # The plan lands below the form: the page scrolls to it. A reload keeps the plan and the
+    # occasion, and stays at the top.
+    book = web_phone.page.get_by_test_id("evening-book")
+    expect(book).to_be_in_viewport()
+    expect(web_phone.page.get_by_test_id("evening-status")).to_contain_text("is ready")
+    web_phone.page.evaluate("window.scrollTo(0, 0)")
+    web_phone.page.reload()
+    expect(book).to_be_visible()
+    expect(web_phone.page.get_by_label("Occasion", exact=True)).to_have_value("Date night")
+    web_phone.page.wait_for_timeout(600)
+    assert web_phone.page.evaluate("window.scrollY") == 0
     web_phone.shot("evening-08-phone", full_page=True)
 
 
@@ -335,7 +346,7 @@ def test_quick_start_planner_page_without_fashion(demo_web):
     plan = page.get_by_test_id("evening-plan")
     expect(plan).to_be_visible(timeout=120_000)
     expect(page.get_by_label("Occasion", exact=True)).to_have_value("Rainy Sunday in")
-    # No empty outfit card: the note above already says the outfit needs the fashion catalogue.
+    # No empty outfit card: the note under the form already says what the outfit needs.
     expect(page.get_by_test_id("evening-outfit")).to_have_count(0)
     expect(page.get_by_test_id("evening-book")).to_be_visible()
     expect(page.get_by_test_id("evening-drink")).to_be_visible()
