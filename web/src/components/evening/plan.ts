@@ -22,7 +22,10 @@ export type PlanActions =
   | {
       kind: "page";
       swap: (part: Part, slot?: OutfitSlot["slot"], mode?: SwapMode) => void;
+      /** The part being swapped, if any. */
       busy: string | null;
+      /** A plan or a swap is on its way: nothing else can start from the plan on screen. */
+      waiting: boolean;
       save: () => void;
     }
   | { kind: "chat"; send: (message: string) => void; active: boolean };

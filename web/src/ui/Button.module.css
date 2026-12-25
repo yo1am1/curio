@@ -26,11 +26,12 @@
     transform 120ms var(--ease);
 }
 
-.button:active:not(:disabled) {
+.button:active:not(:disabled, [aria-disabled="true"]) {
   transform: translateY(1px) scale(0.985);
 }
 
-.button:disabled {
+.button:disabled,
+.button[aria-disabled="true"] {
   cursor: not-allowed;
   opacity: 0.5;
 }
@@ -58,7 +59,7 @@
   box-shadow: var(--shadow-sm);
 }
 
-.primary:hover:not(:disabled) {
+.primary:hover:not(:disabled, [aria-disabled="true"]) {
   --button-bg: var(--accent-strong);
   --button-line: var(--accent-strong);
 }
@@ -68,7 +69,7 @@
   --button-line: var(--line);
 }
 
-.secondary:hover:not(:disabled) {
+.secondary:hover:not(:disabled, [aria-disabled="true"]) {
   --button-line: var(--accent-line);
   --button-ink: var(--accent);
 }
@@ -78,7 +79,7 @@
   padding-inline: 0.6rem;
 }
 
-.ghost:hover:not(:disabled) {
+.ghost:hover:not(:disabled, [aria-disabled="true"]) {
   --button-bg: var(--accent-soft);
   --button-ink: var(--accent);
 }
@@ -90,7 +91,7 @@
   font-weight: 500;
 }
 
-.pill:hover:not(:disabled) {
+.pill:hover:not(:disabled, [aria-disabled="true"]) {
   --button-line: var(--accent-line);
   --button-ink: var(--accent);
 }
@@ -110,7 +111,7 @@
   text-align: left;
 }
 
-.link:hover:not(:disabled) .label {
+.link:hover:not(:disabled, [aria-disabled="true"]) .label {
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }

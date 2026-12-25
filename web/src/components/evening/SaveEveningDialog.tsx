@@ -10,9 +10,9 @@ import { ApprovalOptions } from "../chat/ApprovalOptions";
 import { eveningOptions } from "./plan";
 
 const LISTS: Record<string, string> = {
-  product_ids: "shortlist",
+  product_ids: "fashion shortlist",
   book_ids: "reading list",
-  drink_ids: "saved cocktails",
+  drink_ids: "cocktail shortlist",
 };
 
 /** The planner page's approval step: every part is listed and can be unticked before saving,
@@ -68,7 +68,7 @@ export function SaveEveningDialog({
               onClose();
             }}
           >
-            Approve
+            Save
           </Button>
           <Button
             icon={<X />}
@@ -78,7 +78,7 @@ export function SaveEveningDialog({
               onClose();
             }}
           >
-            Decline
+            Cancel
           </Button>
         </>
       }

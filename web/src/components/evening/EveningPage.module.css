@@ -4,20 +4,9 @@
 }
 
 .hint {
-  display: flex;
-  gap: 0.6rem;
-  align-items: flex-start;
-  padding: 0.75rem 1rem;
-  border-radius: var(--radius);
-  background: var(--blue-soft);
-  color: var(--ink-soft);
-  font-size: 0.925rem;
-}
-
-.hint svg {
-  flex: none;
-  margin-top: 0.2rem;
-  color: var(--blue);
+  margin-top: -0.75rem;
+  color: var(--ink-muted);
+  font-size: 0.875rem;
 }
 
 .form {
@@ -138,6 +127,7 @@
 
 .result {
   min-height: 12rem;
+  scroll-margin-top: 1rem;
 }
 
 .empty {

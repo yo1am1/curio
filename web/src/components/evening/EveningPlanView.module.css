@@ -16,18 +16,17 @@
 }
 
 .evidence {
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--ink-muted);
   font-size: 0.95rem;
 }
 
 .why {
-  display: flex;
-  gap: 0.75rem;
-  align-items: flex-start;
   padding: 0.9rem 1.1rem;
   border-radius: var(--radius);
   background: var(--bg-sunk);
-  border-left: 3px solid var(--accent);
+  overflow-wrap: anywhere;
   font-size: 1rem;
   line-height: 1.55;
 }
@@ -35,12 +34,6 @@
 .why strong {
   font-family: var(--font-serif);
   font-weight: 650;
-}
-
-.whyIcon {
-  flex: none;
-  margin-top: 0.15rem;
-  color: var(--accent);
 }
 
 .parts {
@@ -266,6 +259,19 @@
 @keyframes spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+/* Two wide cards on the page: the picture sits beside its text, as on a phone. */
+@media (min-width: 961px) {
+  .plan:not(.inChat) .twoParts .feature {
+    grid-template-columns: 9rem minmax(0, 1fr);
+    gap: 1.15rem;
+    align-items: start;
+  }
+
+  .plan:not(.inChat) .twoParts .featureMedia {
+    width: 100%;
   }
 }
 
