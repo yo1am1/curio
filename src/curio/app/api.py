@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, UploadFile
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import (
     FileResponse,
     HTMLResponse,
@@ -296,6 +297,7 @@ class PantryRequest(BaseModel):
     ingredients: list[IngredientName] = Field(max_length=30)
     alcohol: AlcoholFilter = "any"
     max_missing: int = Field(default=2, ge=0, le=3)
+    exclude_ingredients: list[IngredientName] = Field(default_factory=list, max_length=10)
     top_k: int = Field(default=10, ge=1, le=MAX_TOP_K)
 
 
@@ -391,7 +393,8 @@ def _read_image(upload: UploadFile) -> Image.Image:
         if image.width * image.height > MAX_IMAGE_PIXELS:
             raise HTTPException(status_code=413, detail="Image resolution is too large.")
         image.load()  # Image.open is lazy; decode now so corrupt files fail here.
-    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as error:
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError) as error:
+        # Pillow raises ValueError for some bad chunks, such as an oversized PNG text chunk.
         raise HTTPException(status_code=400, detail="Upload a valid PNG or JPEG image.") from error
     return image
 
@@ -473,6 +476,20 @@ def create_app(
     async def unknown_user(_: Request, error: UnknownUserError) -> JSONResponse:
         return JSONResponse(status_code=404, content={"detail": str(error)})
 
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(_: Request, error: RequestValidationError) -> JSONResponse:
+        """FastAPI's 422 body without the rejected input, which JSON cannot always encode (a
+        lone surrogate, NaN)."""
+        detail = [
+            {
+                "type": e["type"],
+                "loc": [_encodable(p) for p in e["loc"]],
+                "msg": _encodable(e["msg"]),
+            }
+            for e in error.errors()
+        ]
+        return JSONResponse(status_code=422, content={"detail": detail})
+
     @app.get("/health")
     def health(services: ServicesDep) -> Health:
         fashion, cocktails, books = services.fashion, services.cocktails, services.books
@@ -517,6 +534,7 @@ def create_app(
             alcohol=request.alcohol,
             max_missing=request.max_missing,
             top_k=request.top_k,
+            exclude_ingredients=request.exclude_ingredients,
         )
 
     @app.get("/cocktails/{drink_id}")
@@ -855,11 +873,15 @@ def create_app(
         logger.info("chat feedback %s tools=%s", rating.rating, ",".join(rating.tools))
 
     if web_dist is None and services is None:
-        settings = get_settings()
         web_dist = settings.web_dist if settings.serve_web else None
     if web_dist is not None:
         serve_web(app, web_dist)
     return app
+
+
+def _encodable[T](value: T) -> T | str:
+    """Text UTF-8 can carry: a lone surrogate becomes "?". Other values stay as they are."""
+    return value.encode("utf-8", "replace").decode() if isinstance(value, str) else value
 
 
 _CONTEXT_FIELDS = set(TurnContext.model_fields)

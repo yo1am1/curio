@@ -147,10 +147,6 @@ def references(text: str, sheet: FactSheet | None = None) -> list[re.Match[str]]
     return [m for m in REFERENCE.finditer(text) if is_reference(m, sheet)]
 
 
-def has_references(text: str) -> bool:
-    return any(m.group(2) is not None for m in REFERENCE.finditer(text))
-
-
 def render(text: str, sheet: FactSheet) -> Rendered:
     """Replace every fact reference in `text` with its catalog value (see the module
     docstring); a reference that fails is dropped from the text and listed in `errors`."""
