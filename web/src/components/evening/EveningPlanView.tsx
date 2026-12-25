@@ -10,7 +10,7 @@ import {
   TrendingDown,
   Wine,
 } from "lucide-react";
-import { AnimatePresence, motion, type Variants } from "motion/react";
+import { AnimatePresence, motion, stagger, type Variants } from "motion/react";
 import type { ReactNode } from "react";
 
 import { productImageUrl } from "../../api/client";
@@ -44,7 +44,7 @@ import {
 
 const planVariants: Variants = {
   hidden: {},
-  shown: { transition: { staggerChildren: 0.12, delayChildren: 0.05 } },
+  shown: { transition: { delayChildren: stagger(0.12, { startDelay: 0.05 }) } },
 };
 
 const partVariants: Variants = {

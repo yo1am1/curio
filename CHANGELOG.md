@@ -6,6 +6,19 @@ All notable changes to Curio are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Release workflow: a push to `main` that does not change the version no longer fails. The
+  image job compared the published image with the pushed commit even when there was nothing
+  to release.
+
+### Changed
+
+- Dependencies: 17 Python and 18 web packages, `setup-uv`, `setup-node` and the Node base
+  image are updated. `web/openapi.json` is regenerated (the upload field gains
+  `format: binary`). Dependabot leaves the Python base image on 3.13, the version
+  `pyproject.toml` and CI use.
+
 ## [3.2.0] - 2026-11-10
 
 A stabilisation release: fixes to what a visitor sees first, the engine's contract checked

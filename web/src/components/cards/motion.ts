@@ -1,9 +1,9 @@
-import type { Variants } from "motion/react";
+import { stagger, type Variants } from "motion/react";
 
 /** Cards enter one after another. */
 export const gridVariants: Variants = {
   hidden: {},
-  shown: { transition: { staggerChildren: 0.06, delayChildren: 0.04 } },
+  shown: { transition: { delayChildren: stagger(0.06, { startDelay: 0.04 }) } },
 };
 
 export const cardVariants: Variants = {

@@ -30,6 +30,11 @@ updates:
       interval: monthly
     commit-message:
       prefix: build
+    ignore:
+      # pyproject.toml, uv.lock and CI are on Python 3.13; a newer minor lacks prebuilt wheels
+      # (zstandard), and the slim image has no compiler. Move all of them together, by hand.
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
   - package-ecosystem: npm
     directory: /web
     schedule:

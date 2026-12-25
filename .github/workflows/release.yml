@@ -16,7 +16,8 @@ name: Release
 # or a manual dispatch) finishes whatever an earlier run left undone. An image already on
 # ghcr.io must have been built from this run's commit (its revision label), or the run fails:
 # the release tag never points at a commit other than the image's. `latest` is pushed in its
-# own step, so a failed push is retried by the next run.
+# own step, so re-running a run whose push failed finishes it. Once the version is released,
+# a push that does not change it skips the image and publish jobs.
 on:
   workflow_run:
     workflows: [CI]
@@ -83,6 +84,8 @@ jobs:
 
   image:
     needs: plan
+    # Most pushes to main do not change the version: a published release needs nothing here.
+    if: needs.plan.outputs.released == 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment:

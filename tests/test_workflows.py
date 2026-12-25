@@ -186,9 +186,17 @@ def test_an_image_of_this_commit_is_not_rebuilt(tmp_path):
     assert missing[0].returncode == 0 and missing[1]["done"] == "false"
 
 
+def test_a_push_that_changes_no_version_skips_the_image_and_the_release():
+    # The published image comes from the release commit, so its revision check would fail
+    # every later push to main.
+    jobs = load(ROOT / ".github" / "workflows" / "release.yml")["jobs"]
+    for name in ("image", "publish"):
+        assert jobs[name]["if"] == "needs.plan.outputs.released == 'false'"
+
+
 def test_latest_is_pushed_even_when_the_version_image_already_exists():
-    # A run whose `latest` push failed is finished by the next one, which finds the version
-    # image published and skips the build.
+    # Re-running a run whose `latest` push failed finds the version image published, skips
+    # the build and pushes `latest`.
     steps = load(ROOT / ".github" / "workflows" / "release.yml")["jobs"]["image"]["steps"]
     latest = [s for s in steps if "latest" in s.get("run", "")]
     assert len(latest) == 1
