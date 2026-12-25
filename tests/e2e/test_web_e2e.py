@@ -190,6 +190,48 @@ def test_pair_a_drink_with_a_book(web):
 
 
 @pytest.mark.skipif(not BOOKS_READY, reason="Books or cocktails not prepared")
+def test_browser_back_closes_the_dialog_before_leaving_the_page(web_phone):
+    page = web_phone.page
+    web_phone.open("/drinks")
+    page.get_by_role("navigation", name="Catalog").get_by_role("link", name="Books").click()
+    page.get_by_role("button", name="Short classic novels").click()
+    cards = results(web_phone, "Matching books").get_by_test_id("book-card")
+    cards.first.get_by_role("button").first.click()
+    dialog = page.get_by_role("dialog")
+    save = dialog.get_by_role("button", name="Save to reading list")
+    expect(save).to_be_in_viewport(ratio=1)
+    web_phone.shot("13-phone-book-dialog")
+    page.go_back()
+    expect(dialog).to_be_hidden()
+    expect(page).to_have_url(re.compile(r"/reading$"))
+
+    # Closing it with the button leaves no extra step, also after opening a related book.
+    cards.first.get_by_role("button").first.click()
+    title = dialog.get_by_role("heading", level=2)
+    first = title.inner_text()
+    related = dialog.get_by_role("region").or_(dialog.locator("section")).locator("ul button")
+    related.first.click()
+    expect(title).not_to_have_text(first)
+    dialog.get_by_role("button", name="Back").click()
+    expect(title).to_have_text(first)
+    dialog.get_by_role("button", name="Close").click()
+    expect(dialog).to_be_hidden()
+    page.go_back()
+    expect(page).to_have_url(re.compile(r"/drinks$"))
+
+    # "Ask Curio about it" goes to the chat, and Back returns to the page.
+    page.go_forward()
+    cards.first.get_by_role("button").first.click()
+    dialog.get_by_role("button", name="Ask Curio about it").click()
+    expect(page).to_have_url(re.compile(r"/ask/books$"))
+    expect(dialog).to_be_hidden()
+    expect(page.get_by_test_id("assistant-turn").last).to_be_visible(timeout=120_000)
+    page.go_back()
+    expect(page).to_have_url(re.compile(r"/reading$"))
+    expect(dialog).to_be_hidden()
+
+
+@pytest.mark.skipif(not BOOKS_READY, reason="Books or cocktails not prepared")
 def test_phone_layouts_do_not_scroll_sideways(web_phone):
     for path, name in (
         ("/evening", "10-phone-evening"),
@@ -227,7 +269,7 @@ def test_fashion_feed_switches_strategy_with_evidence(web):
     expect(web.page.get_by_role("heading", name="For you", level=1)).to_be_visible()
     shopper = web.page.get_by_role("combobox", name="Shopping history")
     expect(shopper).to_contain_text("#")
-    feed = results(web, "Personalized ranking")
+    feed = results(web, "Personalised ranking")
     expect(feed.get_by_test_id("product-card")).to_have_count(12)
     web.shot("20-for-you", full_page=True)
 
@@ -240,7 +282,7 @@ def test_fashion_feed_switches_strategy_with_evidence(web):
     card.get_by_role("button", name="Why this pick").click()
     expect(card.get_by_text(re.compile(r"Ranking score: -?\d"))).to_be_visible()
     # Every other strategy fills the feed too.
-    for strategy in ("Bought together with your items", "Purchase connections", "Visual style"):
+    for strategy in ("Bought together with their items", "Purchase connections", "Visual style"):
         web.page.get_by_role("radio", name=strategy).click()
         expect(results(web, strategy).get_by_test_id("product-card")).to_have_count(12)
     web.shot("20b-for-you-visual-style", full_page=True)
@@ -352,7 +394,7 @@ def test_what_can_i_make(web):
         "max_missing": 1,
         "top_k": 9,
     }
-    found = results(web, "Drinks you can make")
+    found = results(web, "Drinks from your ingredients")
     first = found.get_by_test_id("cocktail-card").first
     meter = first.get_by_role("meter")
     expect(meter).to_have_accessible_name(re.compile(r"You have \d of \d ingredients"))
@@ -404,7 +446,7 @@ def test_book_pages_and_the_reading_list_cocktail(web):
 @pytest.mark.skipif(not BOOKS_READY, reason="Books or cocktails not prepared")
 def test_compare_saved_pieces_and_drinks(web):
     web.open("/fashion")
-    feed = results(web, "Personalized ranking")
+    feed = results(web, "Personalised ranking")
     for _ in range(2):
         feed.get_by_role("button", name=re.compile("Save .* to your shortlist")).first.click()
     web.page.get_by_role("button", name=re.compile("^Your session")).click()
