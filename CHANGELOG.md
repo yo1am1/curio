@@ -65,6 +65,17 @@ All notable changes to Curio are recorded here. The format follows
 - Release workflow: a push to `main` that does not change the version no longer fails.
 - `scripts/quickstart.sh` always lets `127.0.0.1` through `ALLOWED_HOSTS`, which its own readiness
   check needs; without it the script never reported ready.
+- A chat message cut off by a reload says it was interrupted, not that the assistant is
+  unavailable.
+- With two tabs open, each tab's chat keeps working on its own evening plan and outfit after a
+  reload.
+- "Ask Curio about it" from a card inside a chat no longer adds an extra Back step.
+- The note about remembered tastes no longer lists an avoided ingredient that you picked yourself.
+- When remembered tastes leave no matching drinks, the message names those tastes.
+- "New conversation" is available while the first answer is running and after a first message
+  fails.
+- A question asked while Curio is still answering is shown as next.
+- Budgets may group thousands with a dot: "€1.500,00" is €1,500.
 
 ### Changed
 

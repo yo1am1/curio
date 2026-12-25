@@ -243,8 +243,8 @@ the configuration.
 
 ## How it's built and released
 
-There are about 2,200 offline Python tests, 85 web app tests and 85 browser tests that run the
-real API and web app with the scripted model. CI runs the 39 browser tests that need no H&M
+There are about 2,400 offline Python tests, 129 web app tests and 86 browser tests that run the
+real API and web app with the scripted model. CI runs the 40 browser tests that need no H&M
 data. It also runs the Docker quick start from nothing every Monday and on pull requests that
 change the image, its dependencies or the data scripts. A new version on `main` is released
 only after CI passes and its container image passes a smoke test.

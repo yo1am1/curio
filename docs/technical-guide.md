@@ -1083,7 +1083,7 @@ Vitest suite and the production build of `web/` on Node 26, the same as the Dock
 the recipes and goodbooks-10k (its source files are cached per pinned commit with
 `actions/cache` and checked by SHA-256 on every use), runs the 15 golden pairing checks on
 that real data, builds the app, installs Chromium and runs `tests/e2e` with
-`E2E_REQUIRE_DATA=1`: the 39 tests that need no H&M data run, the 46 marked `fashion` skip.
+`E2E_REQUIRE_DATA=1`: the 40 tests that need no H&M data run, the 46 marked `fashion` skip.
 The fashion tests run locally on the prepared H&M data.
 
 The "Docker image" workflow builds and smoke-tests the image, and its `demo` job runs the
