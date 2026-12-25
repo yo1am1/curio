@@ -61,10 +61,10 @@ function SaveButton({
       type="button"
       className={styles.save}
       data-saved={saved ? "true" : undefined}
-      disabled={saved}
+      aria-disabled={saved}
       aria-label={saved ? `${name} is on your ${kind}` : `Save ${name} to your ${kind}`}
       title={saved ? "Saved" : "Save"}
-      onClick={onSave}
+      onClick={saved ? undefined : onSave}
     >
       <motion.span
         key={saved ? "saved" : "save"}

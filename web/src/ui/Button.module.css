@@ -121,6 +121,10 @@
   font-size: 0.875rem;
 }
 
+.link.sm {
+  padding-inline: 0.25rem;
+}
+
 .lg {
   min-height: 3rem;
   padding-inline: 1.4rem;
