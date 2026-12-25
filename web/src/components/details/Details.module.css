@@ -20,14 +20,6 @@
   align-content: start;
 }
 
-.kicker {
-  color: var(--ink-muted);
-  font-size: 0.8rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
 .name {
   font-size: clamp(1.6rem, 3vw, 2.1rem);
 }
@@ -61,6 +53,25 @@
   overflow: hidden;
 }
 
+.rating {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--ink-soft);
+  font-size: 0.925rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.rating svg {
+  flex: none;
+  color: var(--orange);
+}
+
+/* The link's own padding, taken back so its text lines up with the paragraph. */
+.more {
+  margin-left: -0.25rem;
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -72,6 +83,12 @@
   flex-wrap: wrap;
   gap: 0.5rem;
   padding-top: 0.25rem;
+}
+
+/* Saved: aria-disabled, so the button keeps the keyboard's focus. */
+.saved {
+  opacity: 0.5;
+  pointer-events: none;
 }
 
 .note {
@@ -93,6 +110,12 @@
   font-size: 1rem;
   font-weight: 650;
   letter-spacing: -0.01em;
+}
+
+/* Nearer to its own content than to the block above. */
+.info > .sectionTitle {
+  margin-top: 0.75rem;
+  margin-bottom: -0.35rem;
 }
 
 .columns {
@@ -207,6 +230,15 @@
   color: var(--red);
 }
 
+.listError {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
 @media (max-width: 720px) {
   .layout,
   .narrow {
@@ -217,6 +249,10 @@
   .media {
     position: static;
     max-width: 16rem;
+  }
+
+  .narrow .media {
+    max-width: 9rem;
   }
 
   .columns {

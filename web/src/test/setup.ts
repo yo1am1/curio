@@ -6,6 +6,8 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
   sessionStorage.clear();
+  // An open details dialog lives in the history entry.
+  window.history.replaceState(null, "");
 });
 
 // jsdom has no layout: give motion and scrolling what they need.
