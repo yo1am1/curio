@@ -820,7 +820,10 @@ export interface components {
     };
     /** Body_search_by_image_search_image_post */
     Body_search_by_image_search_image_post: {
-      /** File */
+      /**
+       * File
+       * Format: binary
+       */
       file: string;
     };
     /** Book */

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Curio Recommendation API",
-    "version": "3.0.0"
+    "version": "3.2.0"
   },
   "paths": {
     "/health": {
@@ -1800,6 +1800,7 @@
         "properties": {
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File"
           }
