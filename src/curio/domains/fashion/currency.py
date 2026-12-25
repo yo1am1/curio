@@ -13,8 +13,9 @@ from typing import Literal
 Currency = Literal["EUR", "USD", "GBP"]
 CURRENCY_NAMES: dict[Currency, str] = {"EUR": "euros", "USD": "US dollars", "GBP": "pounds"}
 
-# "150", "99.50", "1,500", "1 500", "99,5": digits with thousands or decimal separators.
-_AMOUNT = r"(\d[\d,. ]*\d|\d)"
+# "150", "99.50", "1,500", "1 500", "99,5": digits with thousands or decimal separators. A
+# space only joins groups of three digits, so "€100 7pm" is 100.
+_AMOUNT = r"(\d{1,3}(?:[, ]\d{3})+(?:\.\d+)?(?!\d)|\d+(?:[.,]\d+)?(?!\d))"
 # A currency before the amount ("€150", "$ 150", "US$150", "USD 150") or after it
 # ("150 €", "150 eur", "150 dollars", "80 quid").
 _BEFORE = r"(US\$|\$|€|£|eur\b|usd\b|gbp\b)\s?"
@@ -62,7 +63,7 @@ def parse_amount(raw: str) -> float | None:
     elif _DECIMAL_COMMA.fullmatch(raw):
         raw = raw.replace(",", ".")
     try:
-        return float(raw.replace(" ", ""))
+        return float(raw)
     except ValueError:
         return None
 
