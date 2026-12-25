@@ -9,6 +9,8 @@
   layout, the API, the React web app it serves, tests and releases.
 - [Agent architecture](agent-architecture.md): the engine, the toolkits, tool policies,
   signed approvals and grounding checks.
+- [Grounding measurements](grounding-measurements.md): how many false facts the check on typed
+  values catches, and what it missed.
 - [Agent evaluation](agent-eval.md): 61 tasks that score a real model's tool choice,
   arguments, grounding, approvals, questions, safety and factual answers, next to three
   control policies, on a frozen task file and scorer, with a file relay for a model without
@@ -34,6 +36,8 @@ A gain on one validation week does not mean a model was promoted to the app.
 - [Recommendation audit](research/fashion/recommendation-audit.md): baselines,
   chronological evaluation and uncertainty. The technical guide's offline-evaluation
   numbers come from here.
+- [Discovery benchmark](discovery-benchmark.md): the system
+  before repeat-aware ranking, and what the first audit fixed.
 - [Research direction](research/fashion/recommendation-research.md): retrieval bottlenecks
   and proposed experiments.
 - [Initial tuning](research/fashion/recommendation-tuning.md)
